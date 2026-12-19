@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);HARMONYAOT_WORKER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Unity.Cecil">
+      <HintPath>../../Assets/Plugins/AMDaemon.Dummy.Android.Editor/Dependencies/Unity.Cecil.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Compile Include="../../Assets/Plugins/HarmonyAot/CodeGen/*.cs" Link="CodeGen/%(Filename)%(Extension)" />
+    <Compile Include="Program.cs" />
+    <ProjectReference Include="Fixtures/HarmonyAot.Fixture.Target/HarmonyAot.Fixture.Target.csproj" />
+    <ProjectReference Include="Fixtures/HarmonyAot.Fixture.Patches/HarmonyAot.Fixture.Patches.csproj" />
+    <ProjectReference Include="Fixtures/HarmonyAot.Fixture.RuntimeRegistration/HarmonyAot.Fixture.RuntimeRegistration.csproj" />
+    <ProjectReference Include="Fixtures/HarmonyAot.Fixture.InvalidBinding/HarmonyAot.Fixture.InvalidBinding.csproj" />
+    <ProjectReference Include="Fixtures/HarmonyAot.Fixture.InvalidFinalizer/HarmonyAot.Fixture.InvalidFinalizer.csproj" />
+    <ProjectReference Include="Fixtures/HarmonyAot.Fixture.ForbiddenBuildTime/HarmonyAot.Fixture.ForbiddenBuildTime.csproj" />
+  </ItemGroup>
+</Project>

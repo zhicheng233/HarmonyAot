@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>HarmonyAot.Fixture.RuntimeRegistration</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../../Assets/Plugins/HarmonyAot/Annotations/*.cs" Link="Annotations/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

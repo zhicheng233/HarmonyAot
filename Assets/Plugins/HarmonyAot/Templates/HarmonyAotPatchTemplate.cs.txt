@@ -1,0 +1,30 @@
+using HarmonyAot;
+using HarmonyLib;
+
+// The Patch asmdef must reference HarmonyAot.Annotations on every target.
+// For Editor/desktop it must also reference the real 0Harmony.dll.
+
+[assembly: HarmonyAotPatchAssembly("com.example.mod")]
+
+namespace Example.Mod
+{
+	[HarmonyPatch("Game.Namespace.TargetType", "TargetMethod")]
+	internal static class TargetMethodPatch
+	{
+		[HarmonyPrefix]
+		[HarmonyAotTargetParameterTypes("System.Int32")]
+		private static bool Prefix(object __instance, ref int value, ref int __result)
+		{
+			return true;
+		}
+
+		[HarmonyPostfix]
+		private static void Postfix(ref int __result)
+		{
+		}
+	}
+}
+
+// Android uses the HarmonyAot facade and the Cecil worker. Editor/desktop uses
+// HarmonyAot.Runtime and the real Harmony runtime. Do not call Harmony.Patch()
+// from this class; use annotations so both backends can process it.

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>HarmonyAot.Fixture.Patches</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../../Assets/Plugins/HarmonyAot/Annotations/*.cs" Link="Annotations/%(Filename)%(Extension)" />
+    <Compile Include="../../../HarmonyAot.Compatibility/*.cs" />
+    <ProjectReference Include="../HarmonyAot.Fixture.Target/HarmonyAot.Fixture.Target.csproj" />
+  </ItemGroup>
+</Project>

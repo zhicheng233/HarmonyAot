@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony">
+      <HintPath>../../Assets/Plugins/AMDaemon.Dummy.Unity.Dependencies/0Harmony.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Compile Include="../../Assets/Plugins/HarmonyAot/Runtime/HarmonyAotRuntimeBootstrap.cs" Link="HarmonyAotRuntimeBootstrap.cs" />
+    <Compile Include="UnityStubs.cs" />
+    <Compile Include="Program.cs" />
+    <ProjectReference Include="Fixture/HarmonyAot.Runtime.Smoke.Fixture.csproj" />
+    <ProjectReference Include="Annotations/HarmonyAot.Runtime.Smoke.Annotations.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);HARMONYAOT_STANDALONE_FACADE</DefineConstants>
+  </PropertyGroup>
+</Project>

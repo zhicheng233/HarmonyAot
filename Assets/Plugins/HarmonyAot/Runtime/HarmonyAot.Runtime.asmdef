@@ -1,0 +1,24 @@
+{
+    "name": "HarmonyAot.Runtime",
+    "rootNamespace": "HarmonyAot.Runtime",
+    "references": [
+        "GUID:c54495d262a9491d8d5df254966ec2f1"
+    ],
+    "includePlatforms": [
+        "Editor",
+        "OSXStandalone",
+        "LinuxStandalone64",
+        "WindowsStandalone32",
+        "WindowsStandalone64"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "0Harmony.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

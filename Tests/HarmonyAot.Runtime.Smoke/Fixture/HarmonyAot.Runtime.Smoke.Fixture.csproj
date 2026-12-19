@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony">
+      <HintPath>../../../Assets/Plugins/AMDaemon.Dummy.Unity.Dependencies/0Harmony.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Compile Include="Fixture.cs" />
+    <Compile Include="../../HarmonyAot.Compatibility/*.cs" />
+    <ProjectReference Include="../Annotations/HarmonyAot.Runtime.Smoke.Annotations.csproj" />
+  </ItemGroup>
+</Project>
