@@ -8,10 +8,7 @@
     <DefineConstants>$(DefineConstants);HARMONYAOT_WORKER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Unity.Cecil">
-      <HintPath>../../Assets/Plugins/AMDaemon.Dummy.Android.Editor/Dependencies/Unity.Cecil.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
+    <PackageReference Include="Mono.Cecil" Version="0.11.6" />
     <Compile Include="../../Assets/Plugins/HarmonyAot/CodeGen/*.cs" Link="CodeGen/%(Filename)%(Extension)" />
     <Compile Include="Program.cs" />
     <ProjectReference Include="Fixtures/HarmonyAot.Fixture.Target/HarmonyAot.Fixture.Target.csproj" />

@@ -6,10 +6,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="0Harmony">
-      <HintPath>../../../Assets/Plugins/AMDaemon.Dummy.Unity.Dependencies/0Harmony.dll</HintPath>
-      <Private>true</Private>
-    </Reference>
+    <PackageReference Include="Lib.Harmony" Version="2.3.6" />
     <Compile Include="Fixture.cs" />
     <Compile Include="../../HarmonyAot.Compatibility/*.cs" />
     <ProjectReference Include="../Annotations/HarmonyAot.Runtime.Smoke.Annotations.csproj" />

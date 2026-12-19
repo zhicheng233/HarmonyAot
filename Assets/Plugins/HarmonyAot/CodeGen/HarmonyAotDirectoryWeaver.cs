@@ -1523,6 +1523,32 @@ namespace HarmonyAot.CodeGen
 
 		internal sealed class AssemblyCatalog : IDisposable
 		{
+			private sealed class InMemoryAssemblyResolver : DefaultAssemblyResolver
+			{
+				public override AssemblyDefinition Resolve(AssemblyNameReference name)
+				{
+					return Resolve(name, new ReaderParameters { AssemblyResolver = this, InMemory = true, ReadSymbols = false });
+				}
+
+				public override AssemblyDefinition Resolve(AssemblyNameReference name, ReaderParameters parameters)
+				{
+					if (parameters == null)
+					{
+						parameters = new ReaderParameters { AssemblyResolver = this, InMemory = true, ReadSymbols = false };
+					}
+					else
+					{
+						parameters.InMemory = true;
+						parameters.ReadSymbols = false;
+						if (parameters.AssemblyResolver == null)
+						{
+							parameters.AssemblyResolver = this;
+						}
+					}
+					return base.Resolve(name, parameters);
+				}
+			}
+
 			private readonly DefaultAssemblyResolver _resolver;
 			private readonly List<AssemblyUnit> _units = new List<AssemblyUnit>();
 			private readonly List<string> _loadDirectories = new List<string>();
@@ -1533,7 +1559,7 @@ namespace HarmonyAot.CodeGen
 
 			public AssemblyCatalog(string managedDirectory, IEnumerable<string> additionalSearchDirectories, IEnumerable<string> patchAssemblies, HarmonyAotWeaveResult result)
 			{
-				_resolver = new DefaultAssemblyResolver();
+				_resolver = new InMemoryAssemblyResolver();
 				_resolver.AddSearchDirectory(managedDirectory);
 				_loadDirectories.Add(managedDirectory);
 				foreach (string directory in additionalSearchDirectories ?? Array.Empty<string>())
