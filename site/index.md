@@ -50,6 +50,17 @@ features:
   </div>
 </div>
 
+## Why HarmonyAot?
+
+HarmonyAot started as a personal tool I built while doing **Unity game porting and platform adaptation**.
+
+When adapting an exported Unity game for another platform, modifying the original game source code directly comes with a painful tax: **every time the original game ships an update, you have to re-diff and manually re-apply every single edit** — tedious, slow, and easy to get wrong.
+
+- **On Desktop / Editor (Mono)**, [Harmony 2.x](https://github.com/pardeike/Harmony) solves this cleanly: keep all your adaptation logic in decoupled patch classes without touching the original source tree. When the game updates, your patches keep working with little to no changes.
+- **On Mobile / IL2CPP (AOT)**, runtime JIT and `Reflection.Emit` aren't available, so `0Harmony.dll` simply can't run — forcing you back into hacking the original source tree by hand or maintaining two separate codebases.
+
+**HarmonyAot bridges that exact gap**: write your decoupled Harmony 2.x patches once. Editor and Desktop run them live via `0Harmony.dll`, while IL2CPP builds statically weave the exact same patches at build time using `Mono.Cecil` — giving you fast, repeatable game-version updates without ever hand-patching the original source code again.
+
 ## Quick Start Preview
 
 Mark your patch assembly with `[assembly: HarmonyAotPatchAssembly("...")]` and write standard Harmony annotations — works live in Unity Editor / Desktop and weaves statically on IL2CPP:
