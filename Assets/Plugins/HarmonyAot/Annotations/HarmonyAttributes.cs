@@ -449,12 +449,11 @@ namespace HarmonyLib
 
 		public static Type TypeByName(string name)
 		{
-			if (string.IsNullOrEmpty(name))
-			{
-				return null;
-			}
-			return Type.GetType(name, false) ?? AllAssemblies().Select(assembly => assembly.GetType(name, false)).FirstOrDefault(type => type != null)
-				?? AllTypes().FirstOrDefault(type => type.FullName == name || type.Name == name);
+			if (name == string.Empty) return null;
+			Type found = Type.GetType(name, false) ?? AllAssemblies().Select(assembly => assembly.GetType(name, false)).FirstOrDefault(type => type != null);
+			if (found != null) return found;
+			Type[] types = AllTypes().ToArray();
+			return types.FirstOrDefault(type => type.FullName == name) ?? types.FirstOrDefault(type => type.Name == name);
 		}
 
 		public static MethodInfo Method(Type type, string name)

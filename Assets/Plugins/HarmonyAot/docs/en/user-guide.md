@@ -210,6 +210,7 @@ internal static class LegacyMathReversePatch
 
 > [!TIP]
 > By default, reverse patches capture clean **Original** IL before other patches run. To capture a **Snapshot** that includes prior transpilers, use `HarmonyReversePatchType.Snapshot` and list the patch ID in `HARMONYAOT_REVERSE_SNAPSHOTS` (or `--reverse-snapshot`).
+> Non-generic targets also support ordinary writable `ref` returns with matching signatures; pointer, readonly or modified ref returns and generic targets are not supported.
 
 ---
 
@@ -348,13 +349,17 @@ harmony.PatchAll();      // Re-enables them
 
 ### `Traverse` & `AccessTools`
 
-- **`Traverse` / `Traverse<T>`**: Fluent reflection helper (`Traverse.Create(obj).Field("_hp").GetValue<int>()`, `.Property(...)`, `.Method(...)`, `.Type(...)`, `.IterateFields()`, `.CopyFields()`). Works on both Desktop and IL2CPP.
-- **`AccessTools`, `AccessToolsExtensions`, `SymbolExtensions`, `IteratorBodyLookup`**: Full reflection lookup utilities, including `AccessTools.EnumeratorMoveNext` and `AccessTools.AsyncMoveNext`.
+- **`Traverse` / `Traverse<T>`**: Fluent reflection access, provided target members and reflection metadata are preserved.
+- **`AccessTools`, `AccessToolsExtensions`, `SymbolExtensions`, `IteratorBodyLookup`**: Reflection lookup utilities; support varies by method.
 - **`AccessTools.MethodDelegate<TDelegate>`**: Uses `Delegate.CreateDelegate` on IL2CPP (rejects non-virtual calls to virtual methods and non-null `delegateArgs`).
 
 ### Build-Time Rewritten FieldRef Accessors
 
-On IL2CPP, `AccessTools.FieldRefAccess<T, F>(string)`, `AccessTools.StructFieldRefAccess<T, F>(string)`, and `AccessTools.StaticFieldRefAccess<T, F>(string)` are **rewritten at build time** into direct `ldflda`/`ldsflda` helper methods—zero reflection overhead!
+On AOT, nine statically resolvable forms are rewritten to real `ldflda`/`ldsflda` field addresses:
+
+- `FieldRefAccess<T,F>(string)` and `StructFieldRefAccess<T,F>(string)` return delegates; `StaticFieldRefAccess<T,F>(string)` returns `ref F`.
+- `FieldRefAccess<T,F>(T,string)` and `StructFieldRefAccess<T,F>(ref T,string)` return `ref F` directly.
+- `FieldRefAccess<F>(Type,string)` and `FieldRefAccess<F>(string)` return `FieldRef<object,F>`; `StaticFieldRefAccess<F>(Type,string)` and `StaticFieldRefAccess<F>(string)` return `ref F`.
 
 ```csharp
 // Rewritten at build time into direct field-address IL
@@ -365,10 +370,7 @@ void Heal(Player player) => HpRef(player) += 25;
 ```
 
 > [!WARNING]
-> If a `*FieldRefAccess` call is **not** rewritten at build time, calling the stub on IL2CPP throws `NotSupportedException`. To be rewritten, the call must:
-> - Use the 2-generic-argument overload with a compile-time constant string literal (`ldstr`) immediately preceding the call
-> - Target a non-generic `public` declaring type in a writable assembly
-> - Match the exact field type, and target a directly declared (non-inherited), non-`readonly`, non-`const` field
+> Field names must be immediate string literals. `Type` forms require `typeof(T)` directly at the call; single-string forms require the unique full reflection name `Namespace.Type:field` (`+` for nested types). All `FieldInfo` overloads are unsupported. Fields must have the exact `F` type, be writable and non-constant, and be declared by an accessible non-generic type in a writable input assembly. Inherited class fields are supported; lookup stops at the first matching declaration. Struct fields must be declared on the struct itself. Scanned calls that cannot be rewritten fail the build; only an actual call reaching an unreplaced facade stub throws `NotSupportedException` at runtime.
 
 ### `FastAccess`, `MethodInvoker` & `DelegateTypeFactory`
 
@@ -392,7 +394,7 @@ Provided on IL2CPP as AOT-safe reflection-backed wrappers (`FastInvokeHandler`, 
 | Build fails on closed generic target | `TargetMethod(s)` returned a constructed generic type or method (e.g., `List<int>.Add`). | Target non-generic methods or use `[HarmonyAotReplaceCall]` at the call site. |
 | Build fails on Transpiler `CallClosure` | Closure captures local variables or instance state. | Make the delegate stateless (no captured variables) or extract a `static` helper method. |
 | Runtime `NotSupportedException` on `Unpatch` / `PatchAll` (IL2CPP) | Patch ID was woven as build-time-fixed, or you tried to partially toggle a shared switch group. | Add the patch ID to `HARMONYAOT_SWITCHABLE_PATCHES` (`--switchable-patch`) and toggle the whole group. |
-| Runtime `NotSupportedException` on `FieldRefAccess<T, F>` (IL2CPP) | Field name wasn't a string literal, or field is inherited, `readonly`, `const`, or on a generic/non-public type. | Pass a constant string literal directly to the 2-arg overload, or fall back to `Traverse` / `AccessTools.Field`. |
+| Field accessor build error or runtime `NotSupportedException` | A scanned call cannot be safely rewritten, or an unscanned call reached the facade stub. | Use the supported literal forms and exact writable field types above; inspect the build diagnostic. Reflection helpers do not provide a writable field address. |
 | Build fails: *"HarmonyAot needs the .NET 8 SDK"* | `dotnet` CLI / .NET 8 SDK is missing or not on `PATH` on the build host. | Install the .NET 8 SDK and restart Unity so it picks up the updated `PATH`. |
 
 ---

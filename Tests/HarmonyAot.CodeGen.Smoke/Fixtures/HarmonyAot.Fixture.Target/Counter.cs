@@ -5,6 +5,7 @@ namespace HarmonyAot.Fixture
 	public sealed class Counter
 	{
 		private int _offset;
+		public int ReadOffset() { return _offset; }
 
 		public Counter(int offset)
 		{
@@ -210,6 +211,12 @@ namespace HarmonyAot.Fixture
 		{
 			return value.Length;
 		}
+	}
+
+	public class CrossAssemblyFieldBase
+	{
+		private int Value;
+		public int Read() { return Value; }
 	}
 
 	public sealed class AllTarget

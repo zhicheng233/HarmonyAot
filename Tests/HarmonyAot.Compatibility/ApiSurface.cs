@@ -82,6 +82,37 @@ namespace Compatibility
 			public string Overload() => "empty";
 			public string Overload(int value) => value.ToString(CultureInfo.InvariantCulture);
 		}
+		private class TraverseChild { public int Number = 3; }
+		private class TraverseFixture
+		{
+			public static TraverseChild StaticField = new TraverseChild();
+			public static TraverseChild StaticProperty { get; set; } = new TraverseChild();
+			public static TraverseChild Factory() => StaticField;
+			public TraverseChild InstanceField = new TraverseChild();
+			public TraverseChild InstanceProperty { get; set; } = new TraverseChild();
+			public TraverseChild InstanceMethod() => InstanceField;
+			public static TraverseChild PrivateGetter { private get; set; }
+			public static TraverseChild NoGetter { set { } }
+			public int this[int index] { get => index + InstanceField.Number; set => InstanceField.Number = value - index; }
+			public class Nested { }
+			public string Choose() => "empty";
+			public string Choose(object value) => "object";
+			public string Choose(string value) => "string:" + value;
+			public void Change(ref int value) { value++; }
+			public void Fail() { throw new InvalidOperationException("inner"); }
+			public int Calls;
+			public string Count() { Calls++; return "count"; }
+		}
+		private class HiddenBase { private int hidden = 4; private string Secret() => "private"; public int Same = 5; }
+		private class HiddenDerived : HiddenBase { public new string Same = "derived"; }
+		private class CopySource { public int Writable { get { Reads++; return 9; } } public int ReadOnly { get { Reads++; return 10; } } public int Reads; }
+		private class CopyTarget { public int Writable { get; set; } public int ReadOnly => 0; }
+		private class WriteabilityFixture { public readonly int InstanceReadonly = 1; public static readonly int StaticReadonly = 2; public const int Constant = 3; public int Writable; }
+		private static string ExceptionDetail(Action action)
+		{
+			try { action(); return "none"; }
+			catch (Exception e) { string message = e.Message; return e.GetType().Name + ":" + (e.InnerException == null ? "-" : e.InnerException.GetType().Name) + ":" + (e is ArgumentException a ? a.ParamName : "-") + ":" + (message.StartsWith("cannot get method value without method", StringComparison.Ordinal) || message.StartsWith("cannot set value of method ", StringComparison.Ordinal) ? message : "-"); }
+		}
 		private static System.Collections.Generic.IEnumerable<int> FirstIterator() { yield return 1; }
 		private static System.Collections.Generic.IEnumerable<int> SecondIterator() { yield return 2; }
 		private static async System.Threading.Tasks.Task<int> FirstAsync() { await System.Threading.Tasks.Task.Yield(); return 1; }
@@ -116,6 +147,36 @@ namespace Compatibility
 				return result.methodName + ":" + result.priority + ":" + string.Join(",", result.before ?? new string[0]) + ":" + string.Join(",", result.after ?? new string[0]);
 			});
 			Observe("traverse-field", () => Traverse.Create(new Derived()).Field("hidden").GetValue<int>().ToString(CultureInfo.InvariantCulture));
+			Observe("traverse-type-lookup", () => {
+				string name = typeof(TraverseFixture).FullName;
+#if NETFRAMEWORK
+				bool fieldFound = AccessTools.Field(name + ":StaticField") != null;
+#else
+				bool fieldFound = AccessTools.Field(name, "StaticField") != null;
+#endif
+				// The CodeGen harness can load both clean and woven copies in separate load contexts.
+				return (AccessTools.TypeByName(name) == typeof(TraverseFixture)) + ":" + (AccessTools.TypeByName("TraverseFixture")?.FullName == name) + ":" + (AccessTools.TypeByName("NoSuchHarmonyAotType") == null) + ":" + ExceptionDetail(() => AccessTools.TypeByName(null)) + ":" + (Traverse.CreateWithType(name).TypeExists()) + ":" + (new HarmonyPatch(name, "Factory", MethodType.Normal).info.declaringType == typeof(TraverseFixture)) + ":" + fieldFound + ":" + (AccessTools.Method(name + ":Factory") != null);
+			});
+			Observe("traverse-static-chain", () => {
+				TraverseFixture.StaticField = new TraverseChild(); TraverseFixture.StaticProperty = new TraverseChild();
+				Traverse.Create(typeof(TraverseFixture)).Field("StaticField").Field("Number").SetValue(11);
+				Traverse.Create(new TraverseFixture()).Property("StaticProperty").Field("Number").SetValue(12);
+				Traverse.Create<TraverseFixture>().Method("Factory").Field("Number").SetValue(13);
+				return TraverseFixture.StaticField.Number + ":" + TraverseFixture.StaticProperty.Number;
+			});
+			Observe("traverse-type-instance", () => { var t = Traverse.Create<TraverseFixture>(); return t.Field("InstanceField").FieldExists() + ":" + t.Property("InstanceProperty").PropertyExists() + ":" + t.Method("InstanceMethod").MethodExists() + ":" + ExceptionDetail(() => t.Method("InstanceMethod").GetValue()) + ":" + ExceptionDetail(() => t.Property("InstanceProperty").GetValue()); });
+			Observe("traverse-getters", () => { var t = Traverse.Create<TraverseFixture>(); return ExceptionDetail(() => t.Property("PrivateGetter").Field("Number")) + "|" + ExceptionDetail(() => t.Property("NoGetter").Field("Number")); });
+			Observe("traverse-nested-hidden", () => { var t = Traverse.Create(new HiddenDerived()); return Traverse.Create<TraverseFixture>().Type("Nested").TypeExists() + ":" + t.Field("Same").GetValue() + ":" + t.Field("hidden").GetValue() + ":" + t.Method("Secret").GetValue(); });
+			Observe("traverse-index-generic", () => { var f = new TraverseFixture(); var t = Traverse.Create(f); t.Property<int>("Item", new object[] { 2 }).Value = 12; t.Field<TraverseChild>("InstanceField").Value = new TraverseChild { Number = 7 }; return t.Property<int>("Item", new object[] { 2 }).Value + ":" + t.Field<TraverseChild>("InstanceField").Value.Number; });
+			Observe("traverse-method-arguments", () => { var t = Traverse.Create(new TraverseFixture()); var args = new object[] { 4 }; var m = t.Method("Choose", new[] { typeof(string) }, new object[] { "saved" }); var r = t.Method("Change", new[] { typeof(int).MakeByRefType() }, args); r.GetValue(); return t.Method("Choose", (object[])null).GetValue() + ":" + t.Method("Choose", new object[] { null }).GetValue() + ":" + m.GetValue() + ":" + m.GetValue("temporary") + ":" + args[0]; });
+			Observe("traverse-null-signatures", () => { var t = Traverse.Create(new TraverseFixture()); var empty = Traverse.Create((object)null); return ExceptionDetail(() => t.Method("Choose", (Type[])null)) + "|" + ExceptionDetail(() => t.Method("Choose", new Type[] { null })) + "|" + empty.Method("Choose", (Type[])null).MethodExists(); });
+			Observe("traverse-null-names", () => { var t = Traverse.Create((object)null); return ExceptionDetail(() => t.Type(null)) + "|" + ExceptionDetail(() => t.Field(null)) + "|" + ExceptionDetail(() => t.Property(null)) + "|" + ExceptionDetail(() => t.Method(null, (object[])null)); });
+			Observe("traverse-empty", () => { var t = Traverse.Create((object)null); return t.Field("x").FieldExists() + ":" + t.Property("x").PropertyExists() + ":" + t.Method("x").MethodExists() + ":" + t.Type("x").TypeExists() + ":" + (t.GetValueType() == null) + ":" + t.GetValue<int>() + ":" + ExceptionDetail(() => t.GetValue<int>(new object[0])); });
+			Observe("traverse-method-errors", () => { var t = Traverse.Create(new TraverseFixture()); return ExceptionDetail(() => t.Method("Fail").GetValue()) + "|" + ExceptionDetail(() => t.Method("Choose", new[] { typeof(string) }).SetValue(null)); });
+			Observe("traverse-enumeration", () => { var t = Traverse.Create(new TraverseFixture()); return t.Fields().Count(n => n == "Calls") + ":" + t.Properties().Count(n => n == "Item") + ":" + t.Methods().Count(n => n == "Choose"); });
+			Observe("traverse-iteration", () => { var s = new CopySource(); var d = new CopyTarget(); int a = 0, b = 0, c = 0, x = 0, y = 0, z = 0; Traverse.IterateFields(s, v => a++); Traverse.IterateFields(s, d, (v, w) => b++); Traverse.IterateFields(s, d, (n, v, w) => c++); Traverse.IterateProperties(s, v => x++); Traverse.IterateProperties(s, d, (v, w) => y++); Traverse.IterateProperties(s, d, (n, v, w) => { z++; Traverse.CopyFields(v, w); }); return a + ":" + b + ":" + c + ":" + x + ":" + y + ":" + z + ":" + s.Reads + ":" + d.Writable; });
+			Observe("traverse-writeability", () => { var t = Traverse.Create(new WriteabilityFixture()); return t.Field("InstanceReadonly").IsWriteable + ":" + t.Field("StaticReadonly").IsWriteable + ":" + t.Field("Constant").IsWriteable + ":" + t.Field("Writable").IsWriteable + ":" + (t.Field("Writable").GetValueType() == typeof(int)) + ":" + (t.Method("ToString").GetValueType() == null); });
+			Observe("traverse-method-tostring", () => { var f = new TraverseFixture(); var text = Traverse.Create(f).Method("Count").ToString(); return text + ":" + f.Calls; });
 			Observe("iterators", () => StateMachines(nameof(FirstIterator), nameof(SecondIterator), AccessTools.EnumeratorMoveNext));
 			Observe("async", () => StateMachines(nameof(FirstAsync), nameof(SecondAsync), AccessTools.AsyncMoveNext));
 		}

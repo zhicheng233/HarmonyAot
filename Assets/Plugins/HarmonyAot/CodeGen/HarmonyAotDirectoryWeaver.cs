@@ -1399,6 +1399,80 @@ namespace HarmonyAot.CodeGen
 			return NormalizeTypeName(first.FullName) == NormalizeTypeName(second.FullName);
 		}
 
+		internal static bool StrictSameType(TypeReference first, TypeReference second)
+		{
+			if (first == null || second == null) return false;
+			if (first is ByReferenceType || second is ByReferenceType)
+			{
+				return first is ByReferenceType a && second is ByReferenceType b && StrictSameType(a.ElementType, b.ElementType);
+			}
+			if (first is PointerType || second is PointerType)
+			{
+				return first is PointerType a && second is PointerType b && StrictSameType(a.ElementType, b.ElementType);
+			}
+			if (first is ArrayType || second is ArrayType)
+			{
+				if (!(first is ArrayType a) || !(second is ArrayType b) || a.IsVector != b.IsVector || a.Rank != b.Rank || !StrictSameType(a.ElementType, b.ElementType)) return false;
+				for (int i = 0; i < a.Dimensions.Count; i++)
+					if (a.Dimensions[i].LowerBound != b.Dimensions[i].LowerBound || a.Dimensions[i].UpperBound != b.Dimensions[i].UpperBound) return false;
+				return true;
+			}
+			if (first is GenericInstanceType || second is GenericInstanceType)
+			{
+				if (!(first is GenericInstanceType a) || !(second is GenericInstanceType b) || a.GenericArguments.Count != b.GenericArguments.Count || !StrictSameType(a.ElementType, b.ElementType)) return false;
+				for (int i = 0; i < a.GenericArguments.Count; i++)
+					if (!StrictSameType(a.GenericArguments[i], b.GenericArguments[i])) return false;
+				return true;
+			}
+			if (first is RequiredModifierType || second is RequiredModifierType)
+			{
+				return first is RequiredModifierType a && second is RequiredModifierType b && StrictSameType(a.ModifierType, b.ModifierType) && StrictSameType(a.ElementType, b.ElementType);
+			}
+			if (first is OptionalModifierType || second is OptionalModifierType)
+			{
+				return first is OptionalModifierType a && second is OptionalModifierType b && StrictSameType(a.ModifierType, b.ModifierType) && StrictSameType(a.ElementType, b.ElementType);
+			}
+			if (first is TypeSpecification || second is TypeSpecification || first is GenericParameter || second is GenericParameter) return false;
+			if (NormalizeTypeName(first.FullName) != NormalizeTypeName(second.FullName)) return false;
+			if (ReferenceEquals(first, second) && first is TypeDefinition) return true;
+			bool firstCore = IsCorePrimitive(first), secondCore = IsCorePrimitive(second);
+			if (firstCore || secondCore)
+				return firstCore && secondCore && first.MetadataType == second.MetadataType;
+			try
+			{
+				TypeDefinition a = first.Resolve();
+				TypeDefinition b = second.Resolve();
+				if (a == null || b == null || a.Module?.Assembly == null || b.Module?.Assembly == null) return false;
+				if (ReferenceEquals(a, b)) return true;
+				return a.MetadataToken.TokenType == TokenType.TypeDef && b.MetadataToken.TokenType == TokenType.TypeDef && a.MetadataToken.RID != 0 && b.MetadataToken.RID != 0 &&
+					a.Module.Mvid != Guid.Empty && a.Module.Mvid == b.Module.Mvid && a.MetadataToken == b.MetadataToken &&
+					a.Module.Assembly.Name.FullName == b.Module.Assembly.Name.FullName && NormalizeTypeName(a.FullName) == NormalizeTypeName(b.FullName);
+			}
+			catch (Exception) { return false; }
+		}
+
+		private static bool IsCorePrimitive(TypeReference type)
+		{
+			switch (type.MetadataType)
+			{
+				case MetadataType.Void: case MetadataType.Boolean: case MetadataType.Char: case MetadataType.SByte: case MetadataType.Byte:
+				case MetadataType.Int16: case MetadataType.UInt16: case MetadataType.Int32: case MetadataType.UInt32:
+				case MetadataType.Int64: case MetadataType.UInt64: case MetadataType.Single: case MetadataType.Double:
+				case MetadataType.IntPtr: case MetadataType.UIntPtr: case MetadataType.String: case MetadataType.Object:
+					return CoreScope(type) != null && ScopeIdentity(type.Scope) == CoreScope(type);
+				default: return false;
+			}
+		}
+
+		private static string CoreScope(TypeReference type) => type.Module == null ? null : ScopeIdentity(type.Module.TypeSystem.CoreLibrary);
+
+		private static string ScopeIdentity(IMetadataScope scope)
+		{
+			if (scope is AssemblyNameReference assembly) return assembly.FullName;
+			if (scope is ModuleDefinition module) return module.Assembly?.Name.FullName;
+			return null;
+		}
+
 		private static CustomAttribute FindAttribute(IEnumerable<CustomAttribute> attributes, string fullName)
 		{
 			return attributes.FirstOrDefault(attribute => attribute.AttributeType.FullName == fullName);
@@ -1613,6 +1687,22 @@ namespace HarmonyAot.CodeGen
 				{
 					result.Warnings.Add("HarmonyAot skipped unreadable assembly " + path + ": " + exception.Message);
 				}
+			}
+
+			internal TypeDefinition MapWritableType(TypeDefinition type, out AssemblyUnit unit)
+			{
+				unit = null;
+				if (type?.Module?.Assembly == null || type.Module.Mvid == Guid.Empty || type.MetadataToken.TokenType != TokenType.TypeDef || type.MetadataToken.RID == 0)
+					throw new InvalidOperationException("Cannot map writable type: missing assembly, module identity or assigned TypeDef token for " + (type?.FullName ?? "<null>"));
+				var matches = _units.SelectMany(candidate => candidate.Assembly.Modules.Select(module => (Unit: candidate, Module: module)))
+					.Where(candidate => candidate.Unit.Assembly.Name.FullName == type.Module.Assembly.Name.FullName && candidate.Module.Mvid == type.Module.Mvid).ToArray();
+				if (matches.Length != 1) throw new InvalidOperationException("Cannot map writable type " + type.FullName + ": expected one input module, found " + matches.Length);
+				if (matches[0].Unit.PatchOnly) throw new InvalidOperationException("Cannot map writable type " + type.FullName + ": input assembly is PatchOnly");
+				TypeDefinition mapped = matches[0].Module.LookupToken(type.MetadataToken) as TypeDefinition;
+				if (mapped == null || NormalizeTypeName(mapped.FullName) != NormalizeTypeName(type.FullName))
+					throw new InvalidOperationException("Cannot map writable type " + type.FullName + ": TypeDef token or name does not match input module");
+				unit = matches[0].Unit;
+				return mapped;
 			}
 
 			public IEnumerable<TypeDefinition> FindTypes(string fullName)

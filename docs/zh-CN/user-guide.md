@@ -207,7 +207,7 @@ internal static class SecretEngineReversePatch
 }
 ```
 
-- 限制：目标方法及其声明类型均不能是泛型，且不能有 `ref` 返回值或指针返回值。
+- 限制：目标方法及声明类型不能是泛型；支持签名匹配的普通可写 `ref` 返回，不支持指针、只读或带修饰的引用返回。
 
 ---
 
@@ -356,24 +356,28 @@ Patches info = Harmony.GetPatchInfo(targetMethod);
 
 ### 2. 编译期高速字段引用（`AccessorGenerator` 自动重写）
 
-在 AOT 平台无法使用 `DynamicMethod` 生成字段引用委托，但 HarmonyAot 会在构建期自动重写以下三个泛型调用，生成零反射开销的 `ldflda` / `ldsflda` 访问器：
+在 AOT 平台，以下九种可静态解析的调用可重写为真实 `ldflda` / `ldsflda` 字段地址：
+
+- `FieldRefAccess<T,F>(string)`、`StructFieldRefAccess<T,F>(string)` 返回委托；`StaticFieldRefAccess<T,F>(string)` 返回 `ref F`。
+- `FieldRefAccess<T,F>(T,string)`、`StructFieldRefAccess<T,F>(ref T,string)` 直接返回 `ref F`。
+- `FieldRefAccess<F>(Type,string)`、`FieldRefAccess<F>(string)` 返回 `FieldRef<object,F>`；`StaticFieldRefAccess<F>(Type,string)`、`StaticFieldRefAccess<F>(string)` 返回 `ref F`。
 
 ```csharp
-// 必须使用 2 个泛型参数的重载，且字段名必须是编译期字符串常量（ldstr）
+// 以下形式要求字段名为紧邻调用的字符串字面量（ldstr）
 var refGetter = AccessTools.FieldRefAccess<Player, int>("_hp");
 var structRef = AccessTools.StructFieldRefAccess<HitInfo, float>("damage");
 ref int globalSeed = ref AccessTools.StaticFieldRefAccess<GameConfig, int>("_seed");
 ```
 
-- **使用限制**：目标声明类型须为可写程序集中的非泛型 `public` 类型；字段类型须完全匹配；不支持继承字段、`readonly` 字段与 `const` 常量；若未被构建期重写，运行时调用会抛出 `NotSupportedException`。
+- **使用限制**：字段名必须紧邻调用且为字面量；`Type` 形式必须直接使用 `typeof(T)`；单字符串形式须为唯一反射全名 `Namespace.Type:field`（嵌套类型用 `+`）。所有 `FieldInfo` 重载不支持。字段类型必须精确匹配、可写且非 `const`，声明类型及外层须可访问、非泛型并位于可写输入程序集。支持符合条件的类继承字段，查找在首个同名声明处停止；结构体字段须由该结构体自身声明。扫描到但无法安全重写的调用在构建时报错；只有实际进入未重写门面存根才在运行时抛 `NotSupportedException`。
 
 ### 3. 反射与辅助工具集
 
-以下标准 Harmony 工具在 `HarmonyAot.Annotations` 的 AOT 门面中均有完整可用实现：
+以下 Harmony 工具在 `HarmonyAot.Annotations` 的 AOT 门面中可用，具体限制如下：
 
 | 工具类 | 常用能力 | AOT 注意事项 |
 | :--- | :--- | :--- |
-| **`Traverse` / `Traverse<T>`** | `Create`、`CreateWithType`、`Field`、`Property`、`Method`、`GetValue`/`SetValue`、`IterateFields`/`Properties`、`CopyFields` | 纯反射实现，AOT 下直接可用 |
+| **`Traverse` / `Traverse<T>`** | `Create`、`CreateWithType`、`Field`、`Property`、`Method`、`GetValue`/`SetValue`、`IterateFields`/`Properties`、`CopyFields` | 依赖目标成员及反射元数据被保留 |
 | **`AccessTools` & `SymbolExtensions`** | `TypeByName`、`Method`、`DeclaredMethod`、`Field`、`Property`、`EnumeratorMoveNext`、`AsyncMoveNext`、`GetMethodInfo` | `MethodDelegate<TDelegate>` 不支持对虚方法传 `virtualCall: false` 或非空 `delegateArgs` |
 | **`FastAccess` / `MethodInvoker` / `DelegateTypeFactory`** | `FastInvokeHandler`、`InstantiationHandler<T>`、`RegisterDelegateType(Type)`（内置支持最多 16 参数的 `Action`/`Func`） | 显式拒绝开放泛型、指针/byref 返回、`struct` 实例方法、静态/只读/`struct` 字段 setter、虚/索引属性 |
 | **`CodeMatcher` / `Code` / `Transpilers`** | `CodeMatcher` 流式匹配改写、`Code` 全指令快捷构造器、`Transpilers.MethodReplacer` / `Manipulator` / `DebugLogger` | 仅在构建期 Transpiler 中使用 |
@@ -399,7 +403,7 @@ ref int globalSeed = ref AccessTools.StaticFieldRefAccess<GameConfig, int>("_see
 | 构建报错：Build-time sandbox rejected assembly / P/Invoke | `Prepare`、`Cleanup`、`TargetMethod(s)` 或 `Transpiler` 引用了 `UnityEngine*`、`UnityEditor*`、`Assembly-CSharp` 或 P/Invoke | 把构建期钩子代码与游戏引擎逻辑解耦，确保钩子所在程序集只依赖纯托管类型 |
 | 构建报错：Configuration stamp mismatch (`rebuild from clean managed assemblies`) | 同一批已织入的托管 DLL 在修改了 `HARMONYAOT_*` 环境变量或新增补丁后被重复织入 | 执行 Clean Build（清理 `Library/Bee/PlayerScriptAssemblies` 或临时目录后重新打包） |
 | 运行时抛出 `NotSupportedException`（调用 `Unpatch` / `PatchAll`） | 该补丁在构建时未声明为可切换，或试图只切换共享开关组中的部分补丁 | 在打包前将该补丁 ID 加入 `HARMONYAOT_SWITCHABLE_PATCHES`，并按完整开关组启停 |
-| 运行时抛出 `NotSupportedException`（调用 `FieldRefAccess`） | 字段名不是编译期常量、目标为 `readonly`/继承字段，或所在程序集是只读的 `PatchOnly` | 改用 2 泛型参数重载并传入字面量字符串；确保目标类型可写且字段非 `readonly`/继承，或改用 `Traverse` |
+| 字段访问器构建报错或运行时 `NotSupportedException` | 扫描到的调用无法安全重写，或未扫描调用进入门面存根 | 按上述九种字面量形式和精确可写字段类型调整，并查看构建诊断；反射读写不能替代字段地址 |
 | 桌面端 IL2CPP 打包报 `HarmonyLib` 重复定义或缺少类型 | 未定义 `HARMONYAOT_STANDALONE_FACADE`，或仍把 `0Harmony.dll` 编入了 IL2CPP | 添加 `HARMONYAOT_STANDALONE_FACADE` 宏，并在桌面端 IL2CPP 构建中排除 `0Harmony.dll` 与 `HarmonyAot.Runtime` |
 
 ---

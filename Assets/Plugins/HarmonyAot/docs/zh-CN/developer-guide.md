@@ -219,20 +219,15 @@ flowchart TD
 3. 在目标类型上生成 `public static` 桥接方法 `__HarmonyAotReverseBridge_*`（并将目标类型提升为 `public`），使补丁程序集能够合法调用目标私有/内部成员。
 4. 将 `[HarmonyReversePatch]` 存根方法体替换为对桥接方法的直接 `call`。
 
-**限制**：目标方法及声明类型必须非泛型，不支持 `ref` 返回或指针返回。
+**限制**：目标方法及声明类型必须非泛型。支持签名匹配的普通可写 `ref` 返回，拒绝指针、只读或带修饰的引用返回；桥直接传回原地址。
 
 ---
 
 ### 4. `AccessorGenerator`
 
-在 AOT 环境下，`Annotations/AdvancedAccess.cs` 中的 `AccessTools.FieldRefAccess<T, F>(string)`、`StructFieldRefAccess<T, F>(string)` 与 `StaticFieldRefAccess<T, F>(string)` 只是运行时会抛出 `NotSupportedException` 的存根。
+第 10 阶段扫描可写（非 `PatchOnly`）输入中的九种字面量 `*FieldRefAccess` 形式，详见[用户手册](user-guide.md)。重写前校验门面调用、参数生产指令和控制流边界；`FieldInfo` 形式以及扫描到但无法安全解析或重写的调用会使构建失败，只有实际进入未重写的门面存根才在运行时抛异常。
 
-在第 10 阶段，`AccessorGenerator.Apply` 会扫描所有可写（非 `PatchOnly`）程序集，重写对这三个双泛型参数重载的调用：
-1. 校验调用指令前紧邻一条提供字段名的字面量 `ldstr`。
-2. 在字段声明类型上生成 `public static ref F <HarmonyAotFieldRef>N([ref] T instance)`，内部使用 `ldsflda`（静态）或 `ldflda`（实例）。
-3. 将前一条 `ldstr` 替换为 `nop`，并将 `AccessTools` 调用重写为直接 `call`（`StaticFieldRefAccess`）或 `ldnull` + `ldftn` + `newobj` 委托构造（`FieldRefAccess` / `StructFieldRefAccess`）。
-
-**限制**：声明类型必须是非泛型、公开且位于可写（`!PatchOnly`）程序集中；字段类型必须精确匹配；不支持继承字段、`readonly`（`IsInitOnly`）或 `const`（`IsLiteral`）字段。
+字段查找从输入类型沿基类进行，在首个同名声明处停止。字段类型必须精确匹配，声明类型及外层须可访问且非泛型，声明程序集必须可写。拒绝 readonly 和常量字段；结构体字段须由该结构体自身声明。真实声明类型上的桥使用 `ldflda` 或 `ldsflda`；调用侧适配器保留委托接收类型，并为类实例直接取址检查 null，不以反射值副本替代地址。
 
 ---
 

@@ -12,6 +12,56 @@ namespace Compatibility
 		internal static int Second;
 		internal static string Text;
 
+		private static int factoryCalls;
+		private static AdvancedFieldTarget CreateFieldTarget(AdvancedFieldTarget target) { factoryCalls++; return target; }
+
+		public static string CheckFieldDirect()
+		{
+			var target = new AdvancedFieldTarget();
+			var structure = new AdvancedFieldStruct();
+			factoryCalls = 0;
+			AccessTools.FieldRefAccess<AdvancedFieldTarget, int>(CreateFieldTarget(target), "Value") = 21;
+			AccessTools.StructFieldRefAccess<AdvancedFieldStruct, int>(ref structure, "Value") = 22;
+			return target.Read() + ":" + structure.Value + ":" + factoryCalls;
+		}
+
+		public static string CheckFieldFixed()
+		{
+			var target = new AdvancedFieldTarget();
+			AccessTools.FieldRefAccess<int>(typeof(AdvancedFieldTarget), "Value")(target) = 23;
+			int first = target.Read();
+			AccessTools.FieldRefAccess<int>("Compatibility.AdvancedFieldTarget:Value")(target) = 24;
+			int second = target.Read();
+			AccessTools.StaticFieldRefAccess<int>(typeof(AdvancedFieldTarget), "StaticValue") = 25;
+			int third = AdvancedFieldTarget.StaticValue;
+			AccessTools.StaticFieldRefAccess<int>("Compatibility.AdvancedFieldTarget:StaticValue") = 26;
+			int fourth = AdvancedFieldTarget.StaticValue;
+			AccessTools.FieldRefAccess<int>(typeof(AdvancedFieldTarget), "StaticValue")(new object()) = 27;
+			return first + ":" + second + ":" + third + ":" + fourth + ":" + AdvancedFieldTarget.StaticValue;
+		}
+
+		public static string CheckFieldBase()
+		{
+			var target = new AdvancedFieldDerived();
+			AccessTools.FieldRefAccess<AdvancedFieldDerived, int>("Value")(target) = 28;
+			int first = target.ReadBase();
+			AccessTools.FieldRefAccess<AdvancedFieldDerived, int>(target, "Value") = 29;
+			var hidden = new AdvancedFieldHidden();
+			AccessTools.FieldRefAccess<AdvancedFieldHidden, int>("Value")(hidden) = 30;
+			return first + ":" + target.ReadBase() + ":" + hidden.ReadBase() + ":" + hidden.ReadHidden();
+		}
+
+		public static string CheckFieldReceivers()
+		{
+			string direct = "none", delegated = "none", invalid = "none";
+			try { AccessTools.FieldRefAccess<AdvancedFieldTarget, int>(null, "Value") = 1; }
+			catch (ArgumentNullException error) { direct = error.GetType().Name + ":" + error.ParamName; }
+			try { AccessTools.FieldRefAccess<AdvancedFieldTarget, int>("Value")(null) = 1; }
+			catch (Exception error) { delegated = error.GetType().Name; }
+			try { AccessTools.FieldRefAccess<int>(typeof(AdvancedFieldTarget), "Value")(new object()) = 1; }
+			catch (Exception error) { invalid = error.GetType().Name; }
+			return direct + ":" + delegated + ":" + invalid;
+		}
 		private delegate int IntOperation(int value);
 
 		[MethodImpl(MethodImplOptions.NoInlining)]
@@ -66,6 +116,10 @@ namespace Compatibility
 			ref int staticField = ref AccessTools.StaticFieldRefAccess<AdvancedFieldTarget, int>("StaticValue");
 			staticField = 14;
 			Console.WriteLine("PARITY Advanced field-refs=" + instance.Read() + ":" + structure.Value + ":" + AdvancedFieldTarget.StaticValue);
+			Console.WriteLine("PARITY Advanced field-direct=" + CheckFieldDirect());
+			Console.WriteLine("PARITY Advanced field-fixed=" + CheckFieldFixed());
+			Console.WriteLine("PARITY Advanced field-base=" + CheckFieldBase());
+			Console.WriteLine("PARITY Advanced field-receivers=" + CheckFieldReceivers());
 #if HARMONYAOT_STANDALONE_FACADE
 			GenericObservations.Calls = 0;
 			if (GenericMethod<int>(7) != 7 || GenericMethod<long>(9L) != 9L || GenericObservations.Calls != 2)
@@ -75,6 +129,20 @@ namespace Compatibility
 				throw new InvalidOperationException("Generic declaring type did not preserve type-specific behavior.");
 #endif
 		}
+	}
+
+	public class AdvancedFieldBase
+	{
+		private int Value;
+		public int ReadBase() { return Value; }
+	}
+
+	public sealed class AdvancedFieldDerived : AdvancedFieldBase { }
+
+	public sealed class AdvancedFieldHidden : AdvancedFieldBase
+	{
+		private int Value;
+		public int ReadHidden() { return Value; }
 	}
 
 	public sealed class AdvancedFieldTarget

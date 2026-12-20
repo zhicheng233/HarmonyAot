@@ -8,6 +8,53 @@ using System.Reflection.Emit;
 
 namespace HarmonyAot.Fixture.Patches
 {
+	public sealed class CrossAssemblyFieldDerived : HarmonyAot.Fixture.CrossAssemblyFieldBase { }
+
+	public static class FieldConsumers
+	{
+		public static string CheckCrossAssembly()
+		{
+			var counter = new HarmonyAot.Fixture.Counter(5);
+			AccessTools.FieldRefAccess<HarmonyAot.Fixture.Counter, int>(counter, "_offset") = 33;
+			var target = new CrossAssemblyFieldDerived();
+			AccessTools.FieldRefAccess<CrossAssemblyFieldDerived, int>("Value")(target) = 34;
+			int first = target.Read();
+			AccessTools.FieldRefAccess<CrossAssemblyFieldDerived, int>(target, "Value") = 35;
+			return counter.ReadOffset() + ":" + first + ":" + target.Read();
+		}
+
+		public static string CheckInheritedReceivers()
+		{
+			var derived = new CrossAssemblyFieldDerived();
+			var parent = new CrossAssemblyFieldBase();
+			AccessTools.FieldRefAccess<CrossAssemblyFieldDerived, int>(derived, "Value") = 36;
+			int direct = derived.Read();
+			AccessTools.FieldRefAccess<CrossAssemblyFieldDerived, int>("Value")(derived) = 37;
+			int typed = derived.Read();
+			var first = AccessTools.FieldRefAccess<int>(typeof(CrossAssemblyFieldDerived), "Value");
+			var second = AccessTools.FieldRefAccess<int>(typeof(CrossAssemblyFieldDerived), "Value");
+			var named = AccessTools.FieldRefAccess<int>("HarmonyAot.Fixture.Patches.CrossAssemblyFieldDerived:Value");
+			first(derived) = 38;
+			int firstValue = derived.Read();
+			second(derived) = 39;
+			int secondValue = derived.Read();
+			named(derived) = 40;
+			int namedValue = derived.Read();
+			AccessTools.FieldRefAccess<int>(typeof(CrossAssemblyFieldBase), "Value")(parent) = 41;
+			int parentValue = parent.Read();
+			string typeFailure = WriteWrongReceiver(first, parent);
+			string nameFailure = WriteWrongReceiver(named, parent);
+			return $"{direct}:{typed}:{firstValue}:{secondValue}:{namedValue}:{parentValue}:{typeFailure}:{nameFailure}:{parent.Read()}";
+		}
+
+		private static string WriteWrongReceiver(AccessTools.FieldRef<object, int> field, CrossAssemblyFieldBase parent)
+		{
+			try { field(parent) = 99; }
+			catch (InvalidCastException error) { return error.GetType().Name; }
+			return "none";
+		}
+	}
+
 	[HarmonyPatch("HarmonyAot.Fixture.Counter", "Add")]
 	internal static class AddPatch
 	{

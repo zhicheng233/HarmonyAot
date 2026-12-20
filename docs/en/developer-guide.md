@@ -219,20 +219,15 @@ Because IL cannot be rewritten at runtime on IL2CPP, a switchable transpiler (as
 3. Emits a `public static` bridge `__HarmonyAotReverseBridge_*` on the target type (promoting the target type to public) so the patch assembly can call private/internal target internals legally.
 4. Replaces the `[HarmonyReversePatch]` stub body with a direct `call` to the bridge.
 
-**Constraints**: Target and declaring type must be non-generic; by-ref (`ref T`) and pointer returns are not supported.
+**Constraints**: Target and declaring type must be non-generic. Matching ordinary writable `ref` returns are supported; pointer, readonly or modified ref returns are rejected. The bridge forwards the original address.
 
 ---
 
 ### 4. `AccessorGenerator`
 
-On AOT, `AccessTools.FieldRefAccess<T, F>(string)`, `StructFieldRefAccess<T, F>(string)`, and `StaticFieldRefAccess<T, F>(string)` are declared as stubs in `Annotations/AdvancedAccess.cs` that throw `NotSupportedException` if called unrewritten.
+Stage 10 scans writable (`!PatchOnly`) inputs for the nine literal `*FieldRefAccess` forms listed in the [user guide](user-guide.md#build-time-rewritten-fieldref-accessors). It validates the facade call, argument-producing instructions and control-flow boundaries before rewriting. `FieldInfo` forms and unsafe or unresolved scanned calls fail the build; an unreplaced facade stub throws only if actually reached at runtime.
 
-In Stage 10, `AccessorGenerator.Apply` scans all writable (`!PatchOnly`) assemblies for calls to these three 2-generic-argument overloads:
-1. Verifies the call is immediately preceded by a literal `ldstr` naming the field.
-2. Emits `public static ref F <HarmonyAotFieldRef>N([ref] T instance)` on the field's declaring type using `ldsflda` (static) or `ldflda` (instance).
-3. Replaces the `ldstr` with `nop` and rewrites the `AccessTools` call to either a direct `call` (`StaticFieldRefAccess`) or `ldnull` + `ldftn` + `newobj` delegate instantiation (`FieldRefAccess` / `StructFieldRefAccess`).
-
-**Constraints**: Declaring type must be non-generic, public, and in a writable (`!PatchOnly`) assembly; exact field type match required; inherited, `readonly` (`IsInitOnly`), and `const` (`IsLiteral`) fields are rejected.
+Field lookup follows the input type through its base classes and stops at the first declaration. The exact field type must match, the declaration and enclosing types must be accessible and non-generic, and the declaring assembly must be writable. Readonly and constant fields are rejected; struct fields must be declared on the struct. A bridge on the actual declaring type emits `ldflda` or `ldsflda`; caller-side adapters preserve delegate receiver types and direct class access checks null. No reflective value copy substitutes for the address.
 
 ---
 

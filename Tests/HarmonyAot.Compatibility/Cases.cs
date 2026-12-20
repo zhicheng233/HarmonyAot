@@ -21,6 +21,31 @@ namespace Compatibility
 		[MethodImpl(MethodImplOptions.NoInlining)] public static int Source(int value) => value + 3;
 		[MethodImpl(MethodImplOptions.NoInlining)] public static int ManyArguments(int a, int b, int c, int d, int e, int f) => a + 2 * b + 3 * c + 4 * d + 5 * e + 6 * f;
 		[MethodImpl(MethodImplOptions.NoInlining)] public static int SnapshotSource() => 1;
+		private static readonly int[] RefSlots = new int[4];
+		[MethodImpl(MethodImplOptions.NoInlining)] public static ref int RefSnapshotSource() { return ref RefSlots[1]; }
+
+		public static string CheckRefOriginal()
+		{
+			AdvancedCases.First = 4;
+			AdvancedCases.Second = 20;
+			RefOriginal.Call() = 31;
+			AdvancedCases.ResultReference() = 32;
+			AdvancedCases.Text = "seed";
+			string original = TextOriginal.Call();
+			TextOriginal.Call() = "reverse";
+			string written = AdvancedCases.Text;
+			string patched = AdvancedCases.TextResult();
+			return AdvancedCases.First + ":" + AdvancedCases.Second + ":" + original + ":" + written + ":" + patched;
+		}
+
+		public static string CheckRefSnapshot()
+		{
+			Array.Clear(RefSlots, 0, RefSlots.Length);
+			RefBoundaryOriginal.Call() = 41;
+			RefBoundarySnapshot.Call() = 42;
+			RefSnapshotSource() = 43;
+			return RefSlots[1] + ":" + RefSlots[2] + ":" + RefSlots[3];
+		}
 		public enum Button { Normal, Override }
 		[MethodImpl(MethodImplOptions.NoInlining)] public static bool Monitor(out int monitorId, Button button, int input) { monitorId = input; return input >= 0; }
 		[MethodImpl(MethodImplOptions.NoInlining)] public static int Mixed() => 2;
@@ -58,6 +83,8 @@ namespace Compatibility
 			Console.WriteLine("PARITY Source(5)=" + Source(5));
 			PrepareExplicitSnapshot();
 			Console.WriteLine("PARITY SnapshotBoundary=" + SnapshotSource() + ":" + BoundaryOriginal.Call() + ":" + BoundarySnapshot.Call());
+			Console.WriteLine("PARITY Reverse ref-original=" + CheckRefOriginal());
+			Console.WriteLine("PARITY Reverse ref-snapshot=" + CheckRefSnapshot());
 			Console.WriteLine("PARITY Original(5)=" + Original.Call(5));
 			Console.WriteLine("PARITY Snapshot(5)=" + Snapshot.Call(5));
 			Console.WriteLine("PARITY ReverseLocal(5)=" + ReverseLocal.Call(5));
@@ -75,6 +102,8 @@ namespace Compatibility
 #if NETFRAMEWORK
 			var harmony = new Harmony("compatibility.snapshot.boundary");
 			harmony.CreateReversePatcher(typeof(Cases).GetMethod(nameof(SnapshotSource)), new HarmonyMethod(typeof(BoundarySnapshot).GetMethod("Call"))).Patch(HarmonyReversePatchType.Snapshot);
+			harmony.CreateReversePatcher(typeof(Cases).GetMethod(nameof(RefSnapshotSource)), new HarmonyMethod(typeof(RefBoundarySnapshot).GetMethod("Call"))).Patch(HarmonyReversePatchType.Snapshot);
+			harmony.Patch(typeof(Cases).GetMethod(nameof(RefSnapshotSource)), transpiler: new HarmonyMethod(typeof(RefBoundaryLate).GetMethod("Transpiler")));
 			harmony.Patch(typeof(Cases).GetMethod(nameof(SnapshotSource)), transpiler: new HarmonyMethod(typeof(BoundaryLate).GetMethod("Transpiler")));
 #endif
 		}
@@ -297,6 +326,41 @@ namespace Compatibility
 				yield return instruction;
 			}
 		}
+	}
+	[HarmonyPatch(typeof(AdvancedCases), "ResultReference")]
+	internal static class RefOriginal
+	{
+		[HarmonyReversePatch, MethodImpl(MethodImplOptions.NoInlining)] public static ref int Call() { throw new NotImplementedException(); }
+	}
+	[HarmonyPatch(typeof(AdvancedCases), "TextResult")]
+	internal static class TextOriginal
+	{
+		[HarmonyReversePatch, MethodImpl(MethodImplOptions.NoInlining)] public static ref string Call() { throw new NotImplementedException(); }
+	}
+	[HarmonyPatch(typeof(Cases), "RefSnapshotSource")]
+	internal static class RefBoundaryEarly
+	{
+		[HarmonyTranspiler] public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) { return BoundaryEarly.Transpiler(instructions); }
+	}
+	[HarmonyPatch(typeof(Cases), "RefSnapshotSource")]
+	internal static class RefBoundaryOriginal
+	{
+		[HarmonyReversePatch, MethodImpl(MethodImplOptions.NoInlining)] public static ref int Call() { throw new NotImplementedException(); }
+	}
+	[HarmonyPatch(typeof(Cases), "RefSnapshotSource")]
+	internal static class RefBoundarySnapshot
+	{
+		[HarmonyReversePatch(HarmonyReversePatchType.Snapshot), MethodImpl(MethodImplOptions.NoInlining)] public static ref int Call() { throw new NotImplementedException(); }
+	}
+#if !NETFRAMEWORK
+	[HarmonyPatch(typeof(Cases), "RefSnapshotSource")]
+#endif
+	internal static class RefBoundaryLate
+	{
+#if !NETFRAMEWORK
+		[HarmonyTranspiler]
+#endif
+		public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) { return BoundaryLate.Transpiler(instructions); }
 	}
 	[HarmonyPatch(typeof(Cases), "Source")]
 	internal static class Original

@@ -15,6 +15,11 @@ namespace HarmonyAot.CodeGen.Smoke
 			"fixture:HarmonyAot.Fixture.Patches.OrderingPatch.High",
 			"fixture:HarmonyAot.Fixture.Patches.TranspilerPatch.Transpiler"
 		};
+		private static readonly string[] ReverseSnapshots =
+		{
+			"fixture:Compatibility.BoundarySnapshot.Call",
+			"fixture:Compatibility.RefBoundarySnapshot.Call"
+		};
 
 		private static int Main()
 		{
@@ -30,7 +35,7 @@ namespace HarmonyAot.CodeGen.Smoke
 					ManagedDirectory = directory,
 					AdditionalSearchDirectories = new[] { AppContext.BaseDirectory },
 					StripPatchMetadata = false,
-					ReverseSnapshots = new[] { "fixture:Compatibility.BoundarySnapshot.Call" },
+					ReverseSnapshots = ReverseSnapshots,
 					SwitchablePatches = SwitchablePatches
 				});
 				if (!result.Success)
@@ -40,6 +45,8 @@ namespace HarmonyAot.CodeGen.Smoke
 
 				AssertPatchOrdering();
 				AssertReflectionMethodMapping();
+				ReverseReferenceChecks.Run();
+				FieldReferenceChecks.Run();
 				AssertRuntimeRegistrationIsRejected();
 				AssertInvalidBindingIsRejected();
 				AssertCategoriesAndLifecycle();
@@ -47,31 +54,36 @@ namespace HarmonyAot.CodeGen.Smoke
 				AssertForbiddenBuildTimeCodeIsRejected();
 				AssertMetadataStrippingIsSafe();
 				AssertCommitRollsBack();
-				AssertEqual(94, result.Entries.Count(entry => entry.Status == "applied"), "applied patch entries");
+				AssertEqual(100, result.Entries.Count(entry => entry.Status == "applied"), "applied patch entries");
+				foreach (string patch in new[] { "RefOriginal.Call", "TextOriginal.Call", "RefBoundaryEarly.Transpiler", "RefBoundaryOriginal.Call", "RefBoundarySnapshot.Call", "RefBoundaryLate.Transpiler" })
+					AssertEqual(1, result.Entries.Count(entry => entry.Status == "applied" && entry.PatchId == "fixture:Compatibility." + patch), patch + " applied entries");
 				AssertEqual(2, result.Entries.Count(entry => entry.Status == "skipped"), "skipped entries");
 				AssertEqual(1, result.Entries.Single(entry => entry.Kind == "ReplaceCall").MatchCount, "ReplaceCall match count");
 				AssertEqual(1, result.Entries.Single(entry => entry.Kind == "ReplaceFieldStore").MatchCount, "ReplaceFieldStore match count");
+				var firstBytes = SnapshotAssemblies(directory);
 				HarmonyAotWeaveResult secondPass = HarmonyAotDirectoryWeaver.Weave(new HarmonyAotWeaveOptions
 				{
 					ManagedDirectory = directory,
 					AdditionalSearchDirectories = new[] { AppContext.BaseDirectory },
 					StripPatchMetadata = false,
-					ReverseSnapshots = new[] { "fixture:Compatibility.BoundarySnapshot.Call" },
+					ReverseSnapshots = ReverseSnapshots,
 					SwitchablePatches = SwitchablePatches
 				});
 				if (!secondPass.Success || secondPass.Entries.Any(entry => entry.Status == "applied"))
 				{
 					throw new InvalidOperationException("Second weave pass was not idempotent:\n" + string.Join("\n", secondPass.Errors));
 				}
+				AssertAssembliesUnchanged(firstBytes);
 				HarmonyAotWeaveResult changedConfig = HarmonyAotDirectoryWeaver.Weave(new HarmonyAotWeaveOptions
 				{
 					ManagedDirectory = directory,
 					AdditionalSearchDirectories = new[] { AppContext.BaseDirectory },
 					StripPatchMetadata = false,
-					ReverseSnapshots = new[] { "fixture:Compatibility.BoundarySnapshot.Call" },
+					ReverseSnapshots = ReverseSnapshots,
 					SwitchablePatches = Array.Empty<string>()
 				});
 				AssertTrue(!changedConfig.Success, "changed switch configuration requires clean input");
+				AssertFieldBridges(directory);
 
 
 				using (FixtureLoadContext context = new FixtureLoadContext(directory))
@@ -133,6 +145,8 @@ namespace HarmonyAot.CodeGen.Smoke
 					Assembly patchAssembly = context.LoadFromAssemblyPath(Path.Combine(directory, "HarmonyAot.Fixture.Patches.dll"));
 					patchAssembly.GetType("Compatibility.Cases", true).GetMethod("Run").Invoke(null, null);
 					Type casesType = patchAssembly.GetType("Compatibility.Cases", true);
+					AssertFieldConsumers(patchAssembly);
+					AssertRefConsumers(casesType);
 					AssertEqual(18, Invoke(casesType, null, "Source", 5), "reverse source normal postfix");
 					AssertEqual(13, Invoke(casesType, null, "SnapshotSource"), "normal call includes late transpiler and postfix");
 					AssertEqual(1, Invoke(patchAssembly.GetType("Compatibility.BoundaryOriginal", true), null, "Call"), "original excludes transpilers");
@@ -240,6 +254,28 @@ namespace HarmonyAot.CodeGen.Smoke
 					MethodInfo reflectionMethod = typeof(MappingTarget).GetMethod(nameof(MappingTarget.Resolve), new[] { typeof(int[,]).MakeByRefType() });
 					MethodDefinition mapped = HarmonyAotDirectoryWeaver.MapReflectionMethod(catalog, reflectionMethod);
 					AssertTrue(mapped != null && mapped.Module.Assembly.Name.Name == typeof(MappingTarget).Assembly.GetName().Name && mapped.MetadataToken.ToInt32() == reflectionMethod.MetadataToken, "reflection method assembly and multidimensional ref signature");
+					using (AssemblyDefinition independentlyLoaded = AssemblyDefinition.ReadAssembly(Path.Combine(directory, "MappingDuplicate.dll")))
+					using (AssemblyDefinition independentlyLoadedPatch = AssemblyDefinition.ReadAssembly(realPath))
+					{
+						TypeDefinition physical = independentlyLoaded.MainModule.GetType(typeof(MappingTarget).FullName);
+						TypeDefinition patchType = independentlyLoadedPatch.MainModule.GetType(typeof(MappingTarget).FullName);
+						TypeDefinition writable = catalog.MapWritableType(physical, out var owner);
+						AssertTrue(owner != null && !owner.PatchOnly && !ReferenceEquals(physical, writable), "independently loaded type maps to writable input");
+						AssertTrue(HarmonyAotDirectoryWeaver.StrictSameType(physical, writable), "physical definition identity");
+						AssertTrue(!HarmonyAotDirectoryWeaver.StrictSameType(physical, patchType), "same name in different assemblies differs");
+						bool rejected = false;
+						try { catalog.MapWritableType(patchType, out _); }
+						catch (InvalidOperationException error) { rejected = error.Message.Contains("PatchOnly"); }
+						AssertTrue(rejected, "patch-only type is not writable");
+						TypeReference integer = writable.Module.TypeSystem.Int32;
+						AssertTrue(HarmonyAotDirectoryWeaver.StrictSameType(new ByReferenceType(new ArrayType(integer, 2)), new ByReferenceType(new ArrayType(integer, 2))), "compound equal identity");
+						AssertTrue(!HarmonyAotDirectoryWeaver.StrictSameType(new ArrayType(integer, 2), new ArrayType(integer, 3)), "array ranks differ");
+						AssertTrue(!HarmonyAotDirectoryWeaver.StrictSameType(new RequiredModifierType(writable, integer), new OptionalModifierType(writable, integer)), "modifier kinds differ");
+						AssertTrue(HarmonyAotDirectoryWeaver.StrictSameType(new RequiredModifierType(physical, integer), new RequiredModifierType(writable, integer)), "modifier type identity");
+						var fresh = new TypeDefinition("Test", "Fresh", Mono.Cecil.TypeAttributes.Public);
+						var otherFresh = new TypeDefinition("Test", "Fresh", Mono.Cecil.TypeAttributes.Public);
+						AssertTrue(HarmonyAotDirectoryWeaver.StrictSameType(fresh, fresh) && !HarmonyAotDirectoryWeaver.StrictSameType(fresh, otherFresh), "unassigned definition identity");
+					}
 					AssertTrue(result.Success, "reflection mapping catalog");
 				}
 			}
@@ -331,22 +367,25 @@ namespace HarmonyAot.CodeGen.Smoke
 					ManagedDirectory = directory,
 					AdditionalSearchDirectories = new[] { AppContext.BaseDirectory },
 					StripPatchMetadata = true,
-					ReverseSnapshots = new[] { "fixture:Compatibility.BoundarySnapshot.Call" },
+					ReverseSnapshots = ReverseSnapshots,
 					SwitchablePatches = SwitchablePatches
 				});
 				if (!result.Success)
 				{
 					throw new InvalidOperationException("Metadata stripping weave failed: " + string.Join("\n", result.Errors));
 				}
+				var firstBytes = SnapshotAssemblies(directory);
 				HarmonyAotWeaveResult secondPass = HarmonyAotDirectoryWeaver.Weave(new HarmonyAotWeaveOptions
 				{
 					ManagedDirectory = directory,
 					AdditionalSearchDirectories = new[] { AppContext.BaseDirectory },
 					StripPatchMetadata = true,
-					ReverseSnapshots = new[] { "fixture:Compatibility.BoundarySnapshot.Call" },
+					ReverseSnapshots = ReverseSnapshots,
 					SwitchablePatches = SwitchablePatches
 				});
 				AssertTrue(secondPass.Success && !secondPass.Entries.Any(entry => entry.Status == "applied"), "stripped second pass is idempotent: " + string.Join(" | ", secondPass.Errors));
+				AssertAssembliesUnchanged(firstBytes);
+				AssertFieldBridges(directory);
 				using (AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(Path.Combine(directory, "HarmonyAot.Fixture.Patches.dll")))
 				{
 					foreach (TypeDefinition type in HarmonyAotDirectoryWeaver.EnumerateTypes(assembly.MainModule))
@@ -362,6 +401,8 @@ namespace HarmonyAot.CodeGen.Smoke
 					Assembly target = context.LoadFromAssemblyPath(Path.Combine(directory, "HarmonyAot.Fixture.Target.dll"));
 					AssertEqual(15, Invoke(target.GetType("HarmonyAot.Fixture.Counter", true), null, "Transpiled", 5), "metadata-stripped assembly load");
 					Assembly patch = context.LoadFromAssemblyPath(Path.Combine(directory, "HarmonyAot.Fixture.Patches.dll"));
+					AssertFieldConsumers(patch);
+					AssertRefConsumers(patch.GetType("Compatibility.Cases", true));
 					AssertRegistrySwitches(target, patch);
 				}
 			}
@@ -375,6 +416,86 @@ namespace HarmonyAot.CodeGen.Smoke
 				{
 				}
 			}
+		}
+
+		private static Dictionary<string, byte[]> SnapshotAssemblies(string directory) =>
+			Directory.EnumerateFiles(directory, "*.dll").ToDictionary(path => path, File.ReadAllBytes);
+
+		private static void AssertAssembliesUnchanged(Dictionary<string, byte[]> before)
+		{
+			foreach (var entry in before)
+				AssertTrue(File.ReadAllBytes(entry.Key).SequenceEqual(entry.Value), "second weave changed " + Path.GetFileName(entry.Key));
+		}
+
+		private static void AssertFieldConsumers(Assembly patch)
+		{
+			Type access = patch.GetType("HarmonyLib.AccessTools", true);
+			var typeByName = access.GetMethod("TypeByName", new[] { typeof(string) });
+			AssertTrue(typeByName.Invoke(null, new object[] { string.Empty }) == null, "empty type name returns null");
+			Type advanced = patch.GetType("Compatibility.AdvancedCases", true);
+			AssertEqual("21:22:1", InvokeObject(advanced, null, "CheckFieldDirect"), "direct field references");
+			AssertEqual("23:24:25:26:27", InvokeObject(advanced, null, "CheckFieldFixed"), "fixed field references");
+			AssertEqual("28:29:0:30", InvokeObject(advanced, null, "CheckFieldBase"), "inherited field references");
+			AssertEqual("ArgumentNullException:instance:NullReferenceException:InvalidCastException", InvokeObject(advanced, null, "CheckFieldReceivers"), "field reference receivers");
+			Type consumers = patch.GetType("HarmonyAot.Fixture.Patches.FieldConsumers", true);
+			AssertEqual("33:34:35", InvokeObject(consumers, null, "CheckCrossAssembly"), "cross-assembly field references");
+			AssertEqual("36:37:38:39:40:41:InvalidCastException:InvalidCastException:41", InvokeObject(consumers, null, "CheckInheritedReceivers"), "inherited field receiver and write-through");
+		}
+
+		private static void AssertFieldBridges(string directory)
+		{
+			using (AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(Path.Combine(directory, "HarmonyAot.Fixture.Target.dll")))
+			{
+				foreach (string name in new[] { "HarmonyAot.Fixture.Counter", "HarmonyAot.Fixture.CrossAssemblyFieldBase" })
+				{
+					TypeDefinition type = assembly.MainModule.GetType(name);
+					string fieldName = name.EndsWith("Counter", StringComparison.Ordinal) ? "_offset" : "Value";
+					var bridges = type.Methods.Where(method => method.Name.StartsWith("<HarmonyAotFieldRef>", StringComparison.Ordinal) && method.HasBody && method.Body.Instructions.Any(instruction => instruction.OpCode == Mono.Cecil.Cil.OpCodes.Ldflda && instruction.Operand is FieldReference field && field.Name == fieldName)).ToArray();
+					AssertEqual(1, bridges.Length, name + " field bridge count");
+					MethodDefinition bridge = bridges[0];
+					AssertTrue(bridge.IsStatic && bridge.ReturnType is ByReferenceType && bridge.Parameters.Count == 1 && bridge.Parameters[0].ParameterType.FullName == name, name + " field bridge signature");
+					var body = bridge.Body.Instructions;
+					AssertTrue(body.Count == 3 && body[0].OpCode == Mono.Cecil.Cil.OpCodes.Ldarg_0 &&
+						body[1].Operand is FieldReference addressed && addressed.DeclaringType.FullName == name &&
+						body[2].OpCode == Mono.Cecil.Cil.OpCodes.Ret, name + " field bridge uses its own declaration only");
+					if (fieldName == "Value") AssertInheritedFieldAdapters(directory, bridge);
+				}
+			}
+		}
+
+		private static void AssertInheritedFieldAdapters(string directory, MethodDefinition bridge)
+		{
+			using var patch = AssemblyDefinition.ReadAssembly(Path.Combine(directory, "HarmonyAot.Fixture.Patches.dll"));
+			var helper = patch.MainModule.GetType("HarmonyAot.Generated.FieldRefAdapters");
+			var adapters = helper.Methods.Where(m => m.HasBody && m.Body.Instructions.Any(i => i.OpCode == Mono.Cecil.Cil.OpCodes.Call &&
+				i.Operand is MethodReference call && call.Name == bridge.Name && call.DeclaringType.FullName == bridge.DeclaringType.FullName &&
+				call.DeclaringType.Scope is AssemblyNameReference scope && scope.FullName == bridge.Module.Assembly.Name.FullName)).ToArray();
+			AssertEqual(4, adapters.Length, "inherited field adapters across assemblies");
+			const string derived = "HarmonyAot.Fixture.Patches.CrossAssemblyFieldDerived";
+			string parent = bridge.DeclaringType.FullName;
+			MethodDefinition FindAdapter(string prefix, string receiver, string cast)
+			{
+				return adapters.Single(m => m.Name.StartsWith(prefix, StringComparison.Ordinal) &&
+					m.Parameters.Count == 1 && m.Parameters[0].ParameterType.FullName == receiver &&
+					m.Body.Instructions.Where(i => i.OpCode == Mono.Cecil.Cil.OpCodes.Castclass).Select(i => ((TypeReference)i.Operand).FullName)
+						.SequenceEqual(cast == null ? Array.Empty<string>() : new[] { cast }));
+			}
+			var direct = FindAdapter("<direct>", derived, null);
+			var typed = FindAdapter("<delegate>", derived, null);
+			var derivedObject = FindAdapter("<delegate>", "System.Object", derived);
+			var baseObject = FindAdapter("<delegate>", "System.Object", parent);
+			var calls = patch.MainModule.GetType("HarmonyAot.Fixture.Patches.FieldConsumers").Methods
+				.Where(m => m.Name == "CheckCrossAssembly" || m.Name == "CheckInheritedReceivers")
+				.SelectMany(m => m.Body.Instructions).Where(i => i.OpCode == Mono.Cecil.Cil.OpCodes.Call || i.OpCode == Mono.Cecil.Cil.OpCodes.Ldftn)
+				.Select(i => i.Operand).OfType<MethodReference>().ToArray();
+			foreach (var (method, count) in new[] { (direct, 2), (typed, 2), (derivedObject, 3), (baseObject, 1) })
+				AssertEqual(count, calls.Count(call => call.FullName == method.FullName), method.Name + " reused by field consumers");
+		}
+
+		private static void AssertRefConsumers(Type casesType)
+		{
+			AssertEqual("31:32:seed:reverse:patched", InvokeObject(casesType, null, "CheckRefOriginal"), "reverse reference original write-through");
+			AssertEqual("41:42:43", InvokeObject(casesType, null, "CheckRefSnapshot"), "reverse reference snapshot write-through");
 		}
 
 		private static void AssertCategoriesAndLifecycle()

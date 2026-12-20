@@ -10,12 +10,39 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using CecilOpCode = Mono.Cecil.Cil.OpCode;
 using ReflectionOpCode = System.Reflection.Emit.OpCode;
+using CecilOpCodes = Mono.Cecil.Cil.OpCodes;
 
 namespace HarmonyAot.CodeGen
 {
 	internal static class TranspilerWeaver
 	{
 		private const string MarkerPrefix = "__HarmonyAotTranspiler_";
+		private static readonly Dictionary<Mono.Cecil.Cil.Code, CecilOpCode> LongBranches = new Dictionary<Mono.Cecil.Cil.Code, CecilOpCode>
+		{
+			[Mono.Cecil.Cil.Code.Br_S] = CecilOpCodes.Br,
+			[Mono.Cecil.Cil.Code.Brfalse_S] = CecilOpCodes.Brfalse,
+			[Mono.Cecil.Cil.Code.Brtrue_S] = CecilOpCodes.Brtrue,
+			[Mono.Cecil.Cil.Code.Beq_S] = CecilOpCodes.Beq,
+			[Mono.Cecil.Cil.Code.Bge_S] = CecilOpCodes.Bge,
+			[Mono.Cecil.Cil.Code.Bgt_S] = CecilOpCodes.Bgt,
+			[Mono.Cecil.Cil.Code.Ble_S] = CecilOpCodes.Ble,
+			[Mono.Cecil.Cil.Code.Blt_S] = CecilOpCodes.Blt,
+			[Mono.Cecil.Cil.Code.Bne_Un_S] = CecilOpCodes.Bne_Un,
+			[Mono.Cecil.Cil.Code.Bge_Un_S] = CecilOpCodes.Bge_Un,
+			[Mono.Cecil.Cil.Code.Bgt_Un_S] = CecilOpCodes.Bgt_Un,
+			[Mono.Cecil.Cil.Code.Ble_Un_S] = CecilOpCodes.Ble_Un,
+			[Mono.Cecil.Cil.Code.Blt_Un_S] = CecilOpCodes.Blt_Un,
+			[Mono.Cecil.Cil.Code.Leave_S] = CecilOpCodes.Leave
+		};
+
+		internal static void ExpandShortBranch(Instruction instruction)
+		{
+			if (instruction.OpCode.OperandType != Mono.Cecil.Cil.OperandType.ShortInlineBrTarget) return;
+			if (!LongBranches.TryGetValue(instruction.OpCode.Code, out var opcode))
+				throw new InvalidOperationException("Cannot expand short branch " + instruction.OpCode.Name);
+			instruction.OpCode = opcode;
+		}
+
 
 		internal sealed class Pipeline : IDisposable
 		{
@@ -362,14 +389,7 @@ namespace HarmonyAot.CodeGen
 				{
 					object operand = operands[i];
 					instructions[i].Operand = ConvertOperand(target.Module, instructions[i].OpCode, operand, outputLabels);
-					if (instructions[i].OpCode.OperandType == Mono.Cecil.Cil.OperandType.ShortInlineBrTarget)
-					{
-						string longName = instructions[i].OpCode.Name.Substring(0, instructions[i].OpCode.Name.Length - 2).Replace('.', '_');
-						FieldInfo longOpcode = typeof(Mono.Cecil.Cil.OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
-							.FirstOrDefault(field => field.FieldType == typeof(CecilOpCode) && string.Equals(field.Name, longName, StringComparison.OrdinalIgnoreCase));
-						if (longOpcode == null) throw new InvalidOperationException("Cannot expand short branch " + instructions[i].OpCode.Name);
-						instructions[i].OpCode = (CecilOpCode)longOpcode.GetValue(null);
-					}
+					ExpandShortBranch(instructions[i]);
 				}
 				ILProcessor il = target.Body.GetILProcessor();
 				for (int i = target.Body.Instructions.Count - 1; i >= 0; i--)
