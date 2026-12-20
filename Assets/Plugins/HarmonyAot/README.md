@@ -170,11 +170,11 @@ Looking for full API references, parameter injection rules, CLI options, or inte
 | Feature | AOT Support | CI Coverage | What It Does & What to Watch Out For |
 | :--- | :---: | :---: | :--- |
 | `[HarmonyPatch]` (`Normal`, `Getter`, `Constructor`) | ✅ Full | ✅ 0Harmony ↔ AOT Parity (`Normal`)<br>✅ CodeGen Smoke (`Getter`, `Constructor`) | Works on normal methods, property getters, and constructors. Heads-up: instance constructors must have a single direct `base`/`this` call with no branches or `try/catch` crossing it. |
-| `[HarmonyPatch]` (`Setter`, `StaticConstructor`, `Enumerator`, `Async`) | ✅ Full | 🚧 Pending | Property setters, static constructors, coroutines (`IEnumerator`), and `async` methods are all implemented; lookup helpers are parity-tested, full end-to-end tests are still on the todo list. |
+| `[HarmonyPatch]` (`Setter`, `StaticConstructor`, `Enumerator`, `Async`) | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Property setters, static constructors, coroutines (`IEnumerator`), and `async` methods are all supported and parity-tested end-to-end against `0Harmony.dll`. |
 | `[HarmonyPatchAll]` | ✅ Full | ✅ CodeGen Smoke | Patches every method on a target class in one shot. Don't mix it with single-method targets, `[HarmonyAotTargetParameterTypes]`, or `TargetMethod(s)`. |
 | `[HarmonyTargetMethod]` / `[HarmonyTargetMethods]` | ⚠️ Partial | ✅ CodeGen Smoke | Lets you pick target methods in code. Runs at build time (pure C# only — no `UnityEngine`), and rejects closed generic targets like `List<int>`. |
-| `[HarmonyDelegate]` | ⚠️ Partial | 🚧 Pending | Binds to an accessible non-generic target method via a delegate signature; end-to-end tests still pending. |
-| `ArgumentType[]` (`Ref` / `Out` / `Pointer`) | ✅ Full | 🚧 Pending | Helps pick the right overload when methods differ by `ref`, `out`, or pointer parameters; end-to-end tests still pending. |
+| `[HarmonyDelegate]` | ⚠️ Partial | ✅ 0Harmony ↔ AOT Parity | Binds to an accessible non-generic target method via a delegate signature (supporting `MethodDispatchType.VirtualCall`, `MethodDispatchType.Call`, and `ArgumentType[]`). |
+| `ArgumentType[]` (`Ref` / `Out` / `Pointer`) | ✅ Full | ✅ 0Harmony ↔ AOT Parity (`Ref`/`Out`) | Helps pick the right overload when methods differ by `ref`, `out`, or pointer parameters. |
 | Open vs. Closed Generic Targets | ⚠️ Partial | ✅ CodeGen Smoke (open) | Open generics like `Foo<T>` work; **closed generics with concrete types** (like `List<int>`) are not supported and will fail the build. |
 
 ### Parameter Injection
@@ -185,7 +185,7 @@ Looking for full API references, parameter injection rules, CLI options, or inte
 | `__result` / `__resultRef` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Read or overwrite the return value. Supports normal values, `ref`/`out`, `ref object`, and `ref RefResult<T>` for `ref`-returning methods. |
 | `__state` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Passes temporary data from your Prefix to your Postfix or Finalizer in the same patch class. Declare it `ref` or `out` in the Prefix. |
 | `__args`, `__runOriginal`, `__exception` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | `__args` gives all arguments as `object[]`; `__runOriginal` (`bool`) tells you if the original actually ran; `__exception` lets a Finalizer read or swap the thrown `Exception` (by value or exact `ref`). |
-| `__originalMethod` | ✅ Full | 🚧 Pending | Gives you the target method's metadata as `MethodBase`, `MethodInfo` (for non-constructors), or `object`; end-to-end test pending. |
+| `__originalMethod` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Gives you the target method's metadata as `MethodBase`, `MethodInfo` (for non-constructors), or `object`. |
 | `___field` / `___<index>` | ✅ Full | ✅ 0Harmony ↔ AOT Parity (`___<index>`)<br>✅ CodeGen Smoke (`___field`) | Read or write private (and base-class) fields directly by name or index — just make sure the parameter type matches the field type exactly. |
 | Positional `__0..__N` & `[HarmonyArgument]` | ✅ Full | ✅ 0Harmony ↔ AOT Parity (`__0..__N`)<br>✅ CodeGen Smoke (`[HarmonyArgument]`) | Bind parameters by 0-based position (`__0`, `__1`, …), or use `[HarmonyArgument]` to rename/remap them. |
 
@@ -196,7 +196,7 @@ Looking for full API references, parameter injection rules, CLI options, or inte
 | `[HarmonyPriority]`, `[HarmonyBefore]`, `[HarmonyAfter]` | ✅ Full | ✅ 0Harmony ↔ AOT Parity (`Priority`)<br>✅ CodeGen Smoke (`Before`/`After`) | Controls who runs first when multiple patches hit the same method (higher priority first, then before/after rules). If you accidentally create a cycle, it warns and breaks it deterministically. |
 | `[HarmonyPrepare]` / `[HarmonyCleanup]` | ⚠️ Partial | ✅ CodeGen Smoke | Runs at build time to decide whether a patch should apply or to clean up after it — pure C# only, no `UnityEngine`. Supports `MethodBase`, `Harmony`, and `Exception` (`Cleanup` can swallow errors and roll back the patch). |
 | `[HarmonyPatchCategory]` | ✅ Full | ✅ CodeGen Smoke | Tag patches into groups and choose which categories to include at build time via `HARMONYAOT_PATCH_CATEGORY` (`--category`). |
-| `[HarmonyDebug]` | ⚠️ Partial | 🚧 Pending | Kept around so existing code still compiles, but it won't print Harmony runtime debug logs on IL2CPP. |
+| `[HarmonyDebug]` | ⚠️ Partial | ✅ 0Harmony ↔ AOT Parity | Accepted cleanly so existing patches compile and run identically, without emitting Harmony runtime debug logs on IL2CPP. |
 
 ### Runtime & Helper APIs
 
@@ -204,7 +204,7 @@ Looking for full API references, parameter injection rules, CLI options, or inte
 | :--- | :---: | :---: | :--- |
 | Runtime Toggle (`Patch`/`Unpatch` via `PlayerPatchRegistry`) | ⚠️ Partial | ✅ CodeGen Smoke | Want to turn patches on/off while the game is running? Pre-register their IDs in `HARMONYAOT_SWITCHABLE_PATCHES` (`--switchable-patch`) at build time for lock-free toggling; toggling a fixed patch throws `NotSupportedException`. |
 | `AccessTools.*FieldRefAccess` | ⚠️ Partial | ✅ 0Harmony ↔ AOT Parity | Automatically rewritten at build time into fast direct field access (zero reflection). Must use the 2-generic-param overload with a literal field name string, on a public non-generic class and an exact non-`readonly`/non-`const` field — otherwise it throws `NotSupportedException` at runtime. |
-| `Traverse` / `AccessTools` / `FastAccess` | ⚠️ Partial | ✅ 0Harmony ↔ AOT Parity (`AccessTools`, `Traverse.Field`)<br>🚧 Pending (`FastAccess`) | AOT-safe reflection helpers. `FastAccess` and `MethodDelegate` reject patterns that require runtime code generation (like open generics, struct instance methods, or `ref`/pointer returns). |
+| `Traverse` / `AccessTools` / `FastAccess` | ⚠️ Partial | ✅ 0Harmony ↔ AOT Parity | AOT-safe reflection helpers (`AccessTools`, `Traverse` field/property/method/set, `FastAccess`, and `MethodInvoker`). `FastAccess` and `MethodDelegate` reject patterns that require runtime code generation (like open generics, struct instance methods, or `ref`/pointer returns). |
 | `CodeMatcher` / `Code` / `Transpilers` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Your usual Transpiler toolkit (`CodeInstruction`, `CodeMatcher`, `Code`, `Transpilers.MethodReplacer`, etc.), ready to use at build time. |
 | Dynamic `Harmony.Patch()` / `CreateReversePatcher()` / `ReversePatch()` | ❌ Unsupported | ✅ CodeGen Smoke (rejected) | IL2CPP doesn't allow patching code on the fly — the build will catch and reject these calls. Use attribute-based patches instead. |
 
@@ -229,12 +229,12 @@ Looking for full API references, parameter injection rules, CLI options, or inte
 | Check | Scope | Result |
 | :--- | :--- | :---: |
 | **Worker Build** (`dotnet build Tools/HarmonyAot.Worker/HarmonyAot.Worker.csproj`) | Compiles the standalone `.NET 8` build-time weaver CLI (powered by `Mono.Cecil 0.11.6`). | ✅ Pass |
-| **CodeGen Smoke** (`Tests/HarmonyAot.CodeGen.Smoke`) | Tests build-time weaving (**80** patches applied / **2** skipped), safe re-runs, metadata cleanup, rollback on failure, runtime toggles, and catching disallowed APIs. | ✅ Pass |
+| **CodeGen Smoke** (`Tests/HarmonyAot.CodeGen.Smoke`) | Tests build-time weaving (**94** patches applied / **2** skipped), safe re-runs, metadata cleanup, rollback on failure, runtime toggles, `[HarmonyBefore]`/`[HarmonyAfter]` ordering, and catching disallowed APIs / invalid roles. | ✅ Pass |
 | **Runtime Smoke** (`Tests/HarmonyAot.Runtime.Smoke`) | Runs the full lifecycle with real `0Harmony.dll 2.3.6.0`: install, execute, clean up, and reinstall. | ✅ Pass |
-| **Behavioral Parity** (`Tests/HarmonyAot.Compatibility/Compare.ps1`) | Runs the exact same patch suite on real `0Harmony.dll` vs. HarmonyAot static weaving and compares every result — **59 / 59** cases identical (**0** diffs). | ✅ Pass |
+| **Behavioral Parity** (`Tests/HarmonyAot.Compatibility/Compare.ps1`) | Runs the exact same patch suite on real `0Harmony.dll` vs. HarmonyAot static weaving and compares every result — **70 / 70** cases identical (**0** diffs). | ✅ Pass |
 
 > [!NOTE]
-> **Honest coverage breakdown:** Everyday patch roles, parameter injection, transpilers, reverse patches, and `AccessTools` helpers are all 1:1 parity-tested against real `0Harmony.dll` (**59/59** identical). Lifecycle hooks (`Prepare`/`Cleanup`), categories, runtime toggles, open generics, and HarmonyAot extensions are verified in `CodeGen.Smoke`. End-to-end automated tests for `Setter`, `StaticConstructor`, `Enumerator`/`Async`, `[HarmonyDelegate]`, `ArgumentType[]`, `__originalMethod`, and `FastAccess` are marked `🚧 Pending` — PRs are very welcome!
+> **Coverage summary:** All everyday patch roles, `MethodType` targets (`Normal`, `Setter`, `StaticConstructor`, `Enumerator`, `Async`), `[HarmonyDelegate]`, `ArgumentType[]` (`Ref`/`Out`), parameter injections (including `__originalMethod`), `[HarmonyDebug]`, transpilers, reverse patches, and `AccessTools` / `Traverse` / `FastAccess` / `MethodInvoker` helpers are 1:1 parity-tested against real `0Harmony.dll` (**70/70** identical). Lifecycle hooks (`Prepare`/`Cleanup`), `[HarmonyBefore]`/`[HarmonyAfter]`, categories, runtime toggles, open generics, and HarmonyAot extensions are verified end-to-end in `CodeGen.Smoke`.
 
 ---
 

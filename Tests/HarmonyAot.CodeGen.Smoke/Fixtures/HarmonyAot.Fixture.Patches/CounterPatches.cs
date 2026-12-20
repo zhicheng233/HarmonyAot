@@ -441,4 +441,31 @@ namespace HarmonyAot.Fixture.Patches
 			return __result + 2;
 		}
 	}
+
+	[HarmonyPatch("HarmonyAot.Fixture.Counter", "BeforeAfterOrdered")]
+	internal static class BeforeAfterOrderingPatch
+	{
+		[HarmonyPostfix]
+		[HarmonyPriority(Priority.High)]
+		[HarmonyAfter("fixture:HarmonyAot.Fixture.Patches.BeforeAfterOrderingPatch.Middle")]
+		private static int ForcedLast(int __result)
+		{
+			return __result * 3;
+		}
+
+		[HarmonyPostfix]
+		[HarmonyPriority(Priority.Normal)]
+		private static int Middle(int __result)
+		{
+			return __result + 10;
+		}
+
+		[HarmonyPostfix]
+		[HarmonyPriority(Priority.Low)]
+		[HarmonyBefore("fixture:HarmonyAot.Fixture.Patches.BeforeAfterOrderingPatch.Middle")]
+		private static int ForcedFirst(int __result)
+		{
+			return __result * 2;
+		}
+	}
 }

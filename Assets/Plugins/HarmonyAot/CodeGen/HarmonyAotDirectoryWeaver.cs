@@ -158,7 +158,7 @@ namespace HarmonyAot.CodeGen
 						if (!patchClass && !explicitTarget && !extension)
 							continue;
 						ValidateUnsupported(method, result);
-						PatchKind kind = GetPatchKind(method);
+						PatchKind kind = GetPatchKind(method, result);
 						if (IsAuxiliaryMethod(method))
 						{
 							continue;
@@ -912,7 +912,7 @@ namespace HarmonyAot.CodeGen
 			}
 		}
 
-		private static PatchKind GetPatchKind(MethodDefinition method)
+		private static PatchKind GetPatchKind(MethodDefinition method, HarmonyAotWeaveResult result)
 		{
 			bool prefix = HasAttribute(method.CustomAttributes, HarmonyPrefixAttribute);
 			bool postfix = HasAttribute(method.CustomAttributes, HarmonyPostfixAttribute);
@@ -926,12 +926,10 @@ namespace HarmonyAot.CodeGen
 				transpiler = string.Equals(method.Name, "Transpiler", StringComparison.Ordinal);
 				finalizer = string.Equals(method.Name, "Finalizer", StringComparison.Ordinal);
 			}
-			if (new[] { prefix, postfix, transpiler, finalizer, reversePatch }.Count(value => value) > 0)
+			if ((prefix ? 1 : 0) + (postfix ? 1 : 0) + (transpiler ? 1 : 0) + (finalizer ? 1 : 0) + (reversePatch ? 1 : 0) > 1)
 			{
-				if ((prefix ? 1 : 0) + (postfix ? 1 : 0) + (transpiler ? 1 : 0) + (finalizer ? 1 : 0) + (reversePatch ? 1 : 0) > 1)
-				{
-					throw new InvalidOperationException(method.FullName + " cannot declare multiple Harmony patch roles.");
-				}
+				result.Errors.Add(method.FullName + " cannot declare multiple Harmony patch roles.");
+				return PatchKind.None;
 			}
 			return prefix ? PatchKind.Prefix : postfix ? PatchKind.Postfix : transpiler ? PatchKind.Transpiler : finalizer ? PatchKind.Finalizer : reversePatch ? PatchKind.ReversePatch : PatchKind.None;
 		}

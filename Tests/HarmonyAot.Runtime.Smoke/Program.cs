@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using HarmonyAot.Runtime;
 using HarmonyAot.Runtime.Smoke.Fixture;
 
@@ -6,6 +7,9 @@ internal static class Program
 {
 	private static int Main()
 	{
+		string previousLogFile = Environment.GetEnvironmentVariable("HARMONY_LOG_FILE");
+		string tempLogFile = Path.Combine(Path.GetTempPath(), "HarmonyAot.Runtime.Smoke." + Guid.NewGuid().ToString("N") + ".log");
+		Environment.SetEnvironmentVariable("HARMONY_LOG_FILE", tempLogFile);
 		try
 		{
 			if (Target.Add(2) != 3)
@@ -41,6 +45,17 @@ internal static class Program
 		{
 			Console.Error.WriteLine(exception);
 			return 1;
+		}
+		finally
+		{
+			Environment.SetEnvironmentVariable("HARMONY_LOG_FILE", previousLogFile);
+			try
+			{
+				if (File.Exists(tempLogFile)) File.Delete(tempLogFile);
+			}
+			catch
+			{
+			}
 		}
 	}
 }

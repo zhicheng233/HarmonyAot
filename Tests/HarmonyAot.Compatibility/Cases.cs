@@ -67,6 +67,7 @@ namespace Compatibility
 			InstructionCases.Run();
 			TranspilerCases.Run();
 			AdvancedCases.Run();
+			ExtendedCases.Run();
 			ApiSurface.Run();
 		}
 		private static void PrepareExplicitSnapshot()

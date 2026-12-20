@@ -47,7 +47,7 @@ namespace HarmonyAot.CodeGen.Smoke
 				AssertForbiddenBuildTimeCodeIsRejected();
 				AssertMetadataStrippingIsSafe();
 				AssertCommitRollsBack();
-				AssertEqual(80, result.Entries.Count(entry => entry.Status == "applied"), "applied patch entries");
+				AssertEqual(94, result.Entries.Count(entry => entry.Status == "applied"), "applied patch entries");
 				AssertEqual(2, result.Entries.Count(entry => entry.Status == "skipped"), "skipped entries");
 				AssertEqual(1, result.Entries.Single(entry => entry.Kind == "ReplaceCall").MatchCount, "ReplaceCall match count");
 				AssertEqual(1, result.Entries.Single(entry => entry.Kind == "ReplaceFieldStore").MatchCount, "ReplaceFieldStore match count");
@@ -101,6 +101,7 @@ namespace HarmonyAot.CodeGen.Smoke
 					}
 					AssertEqual(0, (int)counterType.GetField("PostfixCount").GetValue(null), "Postfix after original exception");
 					AssertEqual(22, Invoke(counterType, null, "Ordered", 1), "Postfix priority order");
+					AssertEqual(36, Invoke(counterType, null, "BeforeAfterOrdered", 1), "Postfix HarmonyBefore/HarmonyAfter order");
 					AssertEqual(15, Invoke(counterType, null, "Transpiled", 5), "Transpiler rewrite");
 					AssertEqual(7, Invoke(counterType, null, "MatcherTarget"), "CodeMatcher transpiler rewrite");
 					AssertEqual(9, Invoke(counterType, null, "StateValue", 5), "__state Prefix/Postfix");
@@ -433,7 +434,7 @@ namespace HarmonyAot.CodeGen.Smoke
 					Type counter = context.LoadFromAssemblyPath(Path.Combine(directory, "HarmonyAot.Fixture.Target.dll")).GetType("HarmonyAot.Fixture.Counter", true);
 					AssertEqual(3, Invoke(counter, null, "CategoryTarget"), "class prepare false skips all targets");
 				}
-				foreach (string category in new[] { "conflict", "invalid-bulk" })
+				foreach (string category in new[] { "conflict", "invalid-bulk", "invalid-role" })
 				{
 					CopyFixture(directory, "HarmonyAot.Fixture.Target.dll");
 					CopyFixture(directory, "HarmonyAot.Fixture.InvalidBinding.dll");

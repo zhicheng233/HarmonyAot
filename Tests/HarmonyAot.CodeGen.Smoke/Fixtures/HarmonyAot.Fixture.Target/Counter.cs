@@ -201,6 +201,11 @@ namespace HarmonyAot.Fixture
 			return value;
 		}
 
+		public static int BeforeAfterOrdered(int value)
+		{
+			return value;
+		}
+
 		public static int Overloaded(string value)
 		{
 			return value.Length;
