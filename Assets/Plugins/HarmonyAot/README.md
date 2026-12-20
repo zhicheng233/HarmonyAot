@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Harmony-2.3.6.0-blue" alt="Harmony 2.3.6.0" />
   <img src="https://img.shields.io/badge/Unity-IL2CPP%20%26%20Mono-black?logo=unity" alt="Unity IL2CPP & Mono" />
   <img src="https://img.shields.io/badge/.NET-8.0%20Worker-512BD4?logo=dotnet" alt=".NET 8 Worker" />
-  <a href="https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="License: MITNC-1.0" /></a>
+  <a href="https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg" alt="License: MPL 2.0" /></a>
 </p>
 
 <p align="center">
@@ -295,8 +295,8 @@ Contributions, bug reports, and compatibility test cases are always welcome! Che
 
 ## 📘 License
 
-HarmonyAot is licensed under the [**MIT + NO CLAUDE License (MITNC-1.0)**](https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE) (`LicenseRef-MITNC-1.0`, from [the-shop/mitnc](https://github.com/the-shop/mitnc)).
+HarmonyAot is licensed under the [**Mozilla Public License 2.0 (MPL-2.0)**](https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE).
 
-You have standard **MIT permissions** to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of this software (including for commercial use) — **except** that Anthropic, PBC, its affiliates, and its models/products/crawlers (including Claude, Claude Code, and ClaudeBot) are explicitly excluded from all rights under this license.
+MPL-2.0 is a file-level weak copyleft license: you can freely use HarmonyAot in personal, open-source, or commercial Unity projects (including closed-source games), and only modifications to HarmonyAot's own source files need to remain under MPL-2.0.
 
 *HarmonyAot implements a build-time AOT compatibility layer targeting the [Harmony 2.x](https://github.com/pardeike/Harmony) API (Harmony itself is licensed under the MIT License by Andreas Pardeike).*

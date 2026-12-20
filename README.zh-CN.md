@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Harmony-2.3.6.0-blue" alt="Harmony 2.3.6.0" />
   <img src="https://img.shields.io/badge/Unity-IL2CPP%20%26%20Mono-black?logo=unity" alt="Unity IL2CPP & Mono" />
   <img src="https://img.shields.io/badge/.NET-8.0%20Worker-512BD4?logo=dotnet" alt=".NET 8 Worker" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="License: MITNC-1.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg" alt="License: MPL 2.0" /></a>
 </p>
 
 <p align="center">
@@ -295,8 +295,8 @@ flowchart LR
 
 ## 📘 许可证
 
-HarmonyAot 采用 [**MIT + NO CLAUDE 许可证（MITNC-1.0）**](LICENSE)（`LicenseRef-MITNC-1.0`，源自 [the-shop/mitnc](https://github.com/the-shop/mitnc)）。
+HarmonyAot 采用 [**Mozilla Public License 2.0（MPL-2.0）**](LICENSE) 开源。
 
-除被排除方外，所有人均享有标准 **MIT 协议**的全部权利（包括使用、修改、分发及**商业用途**）；**唯一例外**是明确排除 Anthropic, PBC、其关联方及其模型/产品/爬虫（包括 Claude、Claude Code、ClaudeBot 等），不向其授予任何使用、抓取、训练或评估许可。
+MPL-2.0 是一种文件级弱传染（weak copyleft）许可证：你可以自由地在个人、开源或商业 Unity 项目（包括闭源游戏）中使用 HarmonyAot，仅当你修改了 HarmonyAot 自身的源码文件时，才需要将这些修改后的文件继续保持在 MPL-2.0 协议下。
 
 *HarmonyAot 为 [Harmony 2.x](https://github.com/pardeike/Harmony) API 提供构建期 AOT 兼容层（Harmony 本身由 Andreas Pardeike 基于 MIT 协议开源）。*
