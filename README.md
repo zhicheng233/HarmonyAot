@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Harmony-2.3.6.0-blue" alt="Harmony 2.3.6.0" />
   <img src="https://img.shields.io/badge/Unity-IL2CPP%20%26%20Mono-black?logo=unity" alt="Unity IL2CPP & Mono" />
   <img src="https://img.shields.io/badge/.NET-8.0%20Worker-512BD4?logo=dotnet" alt=".NET 8 Worker" />
-  <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT--NC-orange.svg" alt="License: MIT-NC" /></a>
 </p>
 
 <p align="center">
@@ -295,4 +295,8 @@ Contributions, bug reports, and compatibility test cases are always welcome! Che
 
 ## 📘 License
 
-HarmonyAot follows [Harmony](https://github.com/pardeike/Harmony)'s [**MIT License**](LICENSE).
+HarmonyAot is licensed under the [**MIT Non-Commercial License (MIT-NC)**](LICENSE).
+
+You are free to use, modify, and share this software for **non-commercial purposes**. Any **commercial use** (including commercial products, paid services, or commercial redistribution) requires prior written authorization from the author.
+
+*HarmonyAot implements a build-time AOT compatibility layer targeting the [Harmony 2.x](https://github.com/pardeike/Harmony) API (Harmony itself is licensed under the MIT License by Andreas Pardeike).*
