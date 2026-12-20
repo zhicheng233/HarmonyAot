@@ -153,72 +153,72 @@ flowchart LR
 
 ## 🧩 Harmony 2.x 语法支持度对比
 
-> **图例：** `✅ 完整支持` Editor/桌面端与 IL2CPP AOT 均可用 · `⚠️ 部分支持` 可用但存在 AOT / 构建期约束 · `❌ 不支持` AOT 架构上不可用
+> **图例：** `✅ 完整支持` Editor/桌面端与 IL2CPP AOT 均可用 · `⚠️ 部分支持` 可用但有打包期/AOT 注意事项 · `❌ 不支持` IL2CPP 架构限制，无法使用
 
 ### 补丁角色
 
-| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与限制 |
+| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与注意事项 |
 | :--- | :---: | :---: | :--- |
-| `[HarmonyPrefix]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 支持 `void` / `bool` 跳过原方法、`ref` 回写与优先级排序；实例构造函数 Prefix 在 `base`/`this` 初始化之后执行。 |
-| `[HarmonyPostfix]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 支持 `void` 与透传修改返回值、混合链式调用与优先级排序。 |
-| `[HarmonyFinalizer]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 支持捕获、替换或吞掉 `__exception`；可与同类中 Prefix 共享 `__state`。 |
-| `[HarmonyTranspiler]` | ⚠️ 部分支持 | ✅ 0Harmony ↔ AOT 对比 | 在构建期执行（**仅限纯托管代码**，禁止引用 `UnityEngine*`/`Assembly-CSharp`/P/Invoke）。可开关 Transpiler 限**每个目标 1 个**、须非泛型且非构造函数，且不可与可开关 Prefix/Postfix/Finalizer 混用。 |
-| `[HarmonyReversePatch]` | ⚠️ 部分支持 | ✅ 0Harmony ↔ AOT 对比 | 支持 `Original` 与 `Snapshot`（通过 `HARMONYAOT_REVERSE_SNAPSHOTS`）以及局部 Transpiler；仅限非泛型目标，不支持 `ref` 或指针返回值。 |
+| `[HarmonyPrefix]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 原方法执行前跑；返回 `false` 就能直接拦掉原方法，也支持 `ref` 改参数和优先级排序。给构造函数加 Prefix 时，会在 `base`/`this` 初始化之后跑。 |
+| `[HarmonyPostfix]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 原方法执行后跑，可以直接拿返回值改完再传出去，支持多个 Postfix 串联和优先级排序。 |
+| `[HarmonyFinalizer]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 兜底捕获异常，可以把异常改掉或者直接吞掉；也能和同一个补丁类里的 Prefix 共享 `__state`。 |
+| `[HarmonyTranspiler]` | ⚠️ 部分支持 | ✅ 0Harmony ↔ AOT 对比 | 打包时直接改方法内部指令（**只能写纯 C#**，不能调 `UnityEngine`、游戏代码或原生 DLL）。如果需要运行时开关，同一方法最多挂 **1 个**、不能是泛型或构造函数，也不能和可开关的 Prefix/Postfix/Finalizer 混用。 |
+| `[HarmonyReversePatch]` | ⚠️ 部分支持 | ✅ 0Harmony ↔ AOT 对比 | 把原方法逻辑“拷”出来当普通方法调用，支持原版（`Original`）和快照（`Snapshot`，需配 `HARMONYAOT_REVERSE_SNAPSHOTS`）两种模式，也能配局部 Transpiler；只支持非泛型目标，不能返回 `ref` 或指针。 |
 
 ### 目标定位与 `MethodType`
 
-| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与限制 |
+| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与注意事项 |
 | :--- | :---: | :---: | :--- |
-| `[HarmonyPatch]`（`Normal`、`Getter`、`Constructor`） | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比（`Normal`）<br>✅ CodeGen 冒烟（`Getter`、`Constructor`） | 实例 `.ctor` 要求有且仅有一处直接 `base`/`this` 调用，且无分支或异常块跨越该边界。 |
-| `[HarmonyPatch]`（`Setter`、`StaticConstructor`、`Enumerator`、`Async`） | ✅ 完整支持 | 🚧 待补测 | 织入器已实现（`MethodType` 2、4、5、6）；`EnumeratorMoveNext`/`AsyncMoveNext` 查找工具已做对比测试，端到端补丁测试待补。 |
-| `[HarmonyPatchAll]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 批量修补目标类型所有方法；不可与单独目标、`[HarmonyAotTargetParameterTypes]` 或 `TargetMethod(s)` 混用。 |
-| `[HarmonyTargetMethod]` / `[HarmonyTargetMethods]` | ⚠️ 部分支持 | ✅ CodeGen 冒烟 | 在构建期执行（仅限纯托管代码）；不支持封闭（已构造）泛型目标。 |
-| `[HarmonyDelegate]` | ⚠️ 部分支持 | 🚧 待补测 | 支持绑定到可访问的非泛型目标方法；端到端测试待补。 |
-| `ArgumentType[]`（`Ref` / `Out` / `Pointer`） | ✅ 完整支持 | 🚧 待补测 | 支持按引用/指针修饰符消除重载歧义；端到端测试待补。 |
-| 开放泛型 vs. 封闭泛型目标 | ⚠️ 部分支持 | ✅ CodeGen 冒烟（开放泛型） | 支持开放泛型类型与方法；**不支持封闭（已构造）泛型目标**。 |
+| `[HarmonyPatch]`（`Normal`、`Getter`、`Constructor`） | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比（`Normal`）<br>✅ CodeGen 冒烟（`Getter`、`Constructor`） | 普通方法、属性 Getter、构造函数都支持。注意：实例构造函数里只能有一次直接的 `base`/`this` 调用，且中间不能有跳转或 `try/catch` 跨过去。 |
+| `[HarmonyPatch]`（`Setter`、`StaticConstructor`、`Enumerator`、`Async`） | ✅ 完整支持 | 🚧 待补测 | 属性 Setter、静态构造函数、协程（`IEnumerator`）和 `async` 方法都已实现；协程和 `async` 的查找辅助已做对比测试，完整补丁测试待补。 |
+| `[HarmonyPatchAll]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 一口气给目标类里的所有方法都打上补丁；不能和单独目标写法、`[HarmonyAotTargetParameterTypes]` 或 `TargetMethod(s)` 混用。 |
+| `[HarmonyTargetMethod]` / `[HarmonyTargetMethods]` | ⚠️ 部分支持 | ✅ CodeGen 冒烟 | 用代码动态返回要补丁的目标方法。打包时就会执行（只能写纯 C#，不能调 `UnityEngine`），且不支持指定了具体类型的泛型目标（如 `List<int>`）。 |
+| `[HarmonyDelegate]` | ⚠️ 部分支持 | 🚧 待补测 | 通过委托签名绑定到可访问的非泛型目标方法；端到端测试待补。 |
+| `ArgumentType[]`（`Ref` / `Out` / `Pointer`） | ✅ 完整支持 | 🚧 待补测 | 目标方法有同名重载时，按 `ref` / `out` / 指针区分到底补丁哪一个；端到端测试待补。 |
+| 开放泛型 vs. 封闭泛型目标 | ⚠️ 部分支持 | ✅ CodeGen 冒烟（开放泛型） | 支持开放泛型（如 `Foo<T>`）；**不支持**指定了具体类型参数的泛型目标（如 `List<int>`），打包时会直接报错。 |
 
 ### 参数注入
 
-| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与限制 |
+| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与注意事项 |
 | :--- | :---: | :---: | :--- |
-| `__instance` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 静态目标需声明为 `object`（`null`）；实例目标支持可赋值类型或精确类型 `ref`。 |
-| `__result` / `__resultRef` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 支持按值、`ref`/`out`、装箱 `ref object`，以及面向按引用返回方法的 `ref RefResult<T>`。 |
-| `__state` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | Prefix 中需声明为 `ref`/`out`，可与同类 Postfix / Finalizer 共享状态。 |
-| `__args`、`__runOriginal`、`__exception` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 按值 `object[]`（`__args`）、按值 `bool`（`__runOriginal`）、Finalizer 按值或精确 `ref Exception`。 |
-| `__originalMethod` | ✅ 完整支持 | 🚧 待补测 | 支持按值 `MethodBase`、`MethodInfo`（非 `.ctor`）或 `object`；端到端测试待补。 |
-| `___field` / `___<index>` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比（`___<index>`）<br>✅ CodeGen 冒烟（`___field`） | 按名称（含基类查找）或声明索引绑定私有字段，要求字段类型精确匹配。 |
-| 位置参数 `__0..__N` 与 `[HarmonyArgument]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比（`__0..__N`）<br>✅ CodeGen 冒烟（`[HarmonyArgument]`） | 支持从 0 开始的位置绑定，以及类/方法/参数级 `[HarmonyArgument]` 重映射。 |
+| `__instance` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 拿到当前对象（`this`）。静态方法上要写成 `object`（值为 `null`）；实例方法支持父类/接口类型，或者用精确类型的 `ref`。 |
+| `__result` / `__resultRef` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 读取或修改返回值。支持普通值、`ref`/`out`、`ref object`，遇到按 `ref` 返回的方法也能用 `ref RefResult<T>`。 |
+| `__state` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 在 Prefix 和同一个补丁类里的 Postfix / Finalizer 之间传临时数据；Prefix 里要声明成 `ref` 或 `out`。 |
+| `__args`、`__runOriginal`、`__exception` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | `__args` 以 `object[]` 拿全部实参；`__runOriginal`（`bool`）告诉你原方法有没有真的跑；`__exception` 在 Finalizer 里拿或改异常（值传或精确 `ref Exception`）。 |
+| `__originalMethod` | ✅ 完整支持 | 🚧 待补测 | 拿到被补丁的原方法信息，参数类型可写 `MethodBase`、`MethodInfo`（非构造函数）或 `object`；端到端测试待补。 |
+| `___field` / `___<index>` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比（`___<index>`）<br>✅ CodeGen 冒烟（`___field`） | 直接读写目标对象里的私有字段（连基类字段也能找），可按字段名或序号绑定，字段类型必须完全一致。 |
+| 位置参数 `__0..__N` 与 `[HarmonyArgument]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比（`__0..__N`）<br>✅ CodeGen 冒烟（`[HarmonyArgument]`） | 按第 0、1、2… 个参数的位置绑定，也可以用 `[HarmonyArgument]` 把参数重新映射到你想叫的名字。 |
 
 ### 排序、生命周期与过滤
 
-| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与限制 |
+| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与注意事项 |
 | :--- | :---: | :---: | :--- |
-| `[HarmonyPriority]`、`[HarmonyBefore]`、`[HarmonyAfter]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比（`Priority`）<br>✅ CodeGen 冒烟（`Before`/`After`） | 拓扑排序（优先级降序、注册序号升序、前后约束；检测到循环依赖时告警并确定性拆环）。 |
-| `[HarmonyPrepare]` / `[HarmonyCleanup]` | ⚠️ 部分支持 | ✅ CodeGen 冒烟 | 在构建期执行（仅限纯托管代码）；支持注入 `MethodBase`、`Harmony` 与 `Exception`（`Cleanup` 可吞掉异常并回滚织入）。 |
-| `[HarmonyPatchCategory]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 构建期通过 `HARMONYAOT_PATCH_CATEGORY`（`--category`）按分类过滤生效补丁。 |
-| `[HarmonyDebug]` | ⚠️ 部分支持 | 🚧 待补测 | 门面中保留以保证源码兼容；AOT 端不会输出 Harmony 运行时调试日志。 |
+| `[HarmonyPriority]`、`[HarmonyBefore]`、`[HarmonyAfter]` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比（`Priority`）<br>✅ CodeGen 冒烟（`Before`/`After`） | 控制多个补丁谁先跑谁后跑：优先级高的先跑，再按前后依赖排；真不小心写成循环依赖了，会报个警告并按固定规则拆开。 |
+| `[HarmonyPrepare]` / `[HarmonyCleanup]` | ⚠️ 部分支持 | ✅ CodeGen 冒烟 | 打包时就会执行，用来决定要不要打补丁或做收尾；里面只能写纯 C#，不能调 `UnityEngine`。支持注入 `MethodBase`、`Harmony` 和 `Exception`（`Cleanup` 可以吞掉异常并撤回本次补丁）。 |
+| `[HarmonyPatchCategory]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 给补丁贴分类标签，打包时通过 `HARMONYAOT_PATCH_CATEGORY`（或 `--category`）决定只打哪几类。 |
+| `[HarmonyDebug]` | ⚠️ 部分支持 | 🚧 待补测 | 保留了这个注解以免代码编译报错，但在 IL2CPP 打包后不会输出 Harmony 的运行时调试日志。 |
 
 ### 运行时与辅助 API
 
-| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与限制 |
+| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与注意事项 |
 | :--- | :---: | :---: | :--- |
-| 运行时开关（`PlayerPatchRegistry` / `Patch` / `Unpatch`） | ⚠️ 部分支持 | ✅ CodeGen 冒烟 | 对 `HARMONYAOT_SWITCHABLE_PATCHES`（`--switchable-patch`）预注册的补丁 ID 提供无锁按调用快照开关；切换固定补丁会抛出 `NotSupportedException`。 |
-| `AccessTools.*FieldRefAccess` | ⚠️ 部分支持 | ✅ 0Harmony ↔ AOT 对比 | 构建期静态重写为 `ldflda`/`ldsflda`（要求两泛型参数重载 + 字符串字面量、`public` 非泛型声明类型、精确匹配的非 `readonly`/非 `const` 声明字段）；未重写调用抛出 `NotSupportedException`。 |
-| `Traverse` / `AccessTools` / `FastAccess` | ⚠️ 部分支持 | ✅ 0Harmony ↔ AOT 对比（`AccessTools`、`Traverse.Field`）<br>🚧 待补测（`FastAccess`） | 基于反射的 AOT 安全实现；`FastAccess` 与 `MethodDelegate` 拒绝依赖动态代码生成的模式（开放泛型、结构体实例方法、byref/指针返回等）。 |
-| `CodeMatcher` / `Code` / `Transpilers` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 构建期 IL 编辑工具集（`CodeInstruction`、`CodeMatcher`、`Code`、`Transpilers.MethodReplacer` 等）。 |
-| 动态 `Harmony.Patch()` / `CreateReversePatcher()` / `ReversePatch()` | ❌ 不支持 | ✅ CodeGen 冒烟（构建拦截） | 构建期直接拦截报错 —— IL2CPP/AOT 设计上不支持运行时 JIT 或 `Reflection.Emit`。 |
+| 运行时开关（`PlayerPatchRegistry` / `Patch` / `Unpatch`） | ⚠️ 部分支持 | ✅ CodeGen 冒烟 | 想在游戏跑起来后动态开关补丁？打包前先把补丁 ID 填进 `HARMONYAOT_SWITCHABLE_PATCHES`（`--switchable-patch`），运行时就能无锁切换；去切没预注册的固定补丁会抛 `NotSupportedException`。 |
+| `AccessTools.*FieldRefAccess` | ⚠️ 部分支持 | ✅ 0Harmony ↔ AOT 对比 | 打包时自动替换成高速字段直接读写（零反射）。注意：必须用两泛型参数重载 + 字符串字面量字段名，目标类得是公开非泛型类，字段不能是 `readonly` 或 `const`；没匹配上静态替换的调用在运行时会抛 `NotSupportedException`。 |
+| `Traverse` / `AccessTools` / `FastAccess` | ⚠️ 部分支持 | ✅ 0Harmony ↔ AOT 对比（`AccessTools`、`Traverse.Field`）<br>🚧 待补测（`FastAccess`） | 基于反射的 AOT 安全工具；`FastAccess` 和 `MethodDelegate` 会拒掉那些必须靠运行时动态生成代码的用法（比如开放泛型、结构体实例方法、按 `ref` 或指针返回的方法等）。 |
+| `CodeMatcher` / `Code` / `Transpilers` | ✅ 完整支持 | ✅ 0Harmony ↔ AOT 对比 | 写 Transpiler 用的顺手工具箱（`CodeInstruction`、`CodeMatcher`、`Code`、`Transpilers.MethodReplacer` 等），打包时直接可用。 |
+| 动态 `Harmony.Patch()` / `CreateReversePatcher()` / `ReversePatch()` | ❌ 不支持 | ✅ CodeGen 冒烟（构建拦截） | IL2CPP 不允许运行时动态改代码，打包时会直接报错拦截，请改用特性注解写法。 |
 
 ### HarmonyAot 专属扩展
 
-| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与限制 |
+| 语法 / 能力 | AOT 支持度 | 测试覆盖 | 说明与注意事项 |
 | :--- | :---: | :---: | :--- |
-| `[HarmonyAotReplaceCall]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 确定性地在指定模块范围内替换匹配的调用点。 |
-| `[HarmonyAotReplaceFieldStore]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 确定性地在指定模块范围内替换匹配的 `stfld`/`stsfld` 字段写入。 |
-| `[HarmonyAotOptional]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 将目标缺失或动态目标解析错误降级为警告（标记为 `skipped`）。 |
-| `[HarmonyAotTargetParameterTypes]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 显式列出完整参数类型名以消除目标方法重载歧义。 |
+| `[HarmonyAotReplaceCall]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 把指定范围内所有对某个方法的调用，直接替换成你的方法。 |
+| `[HarmonyAotReplaceFieldStore]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 把指定范围内所有给某个字段赋值的操作，直接替换成你的逻辑。 |
+| `[HarmonyAotOptional]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 给多版本兼容用：目标方法找不到或解析失败时，只报警告并跳过，不会把整个打包直接搞挂。 |
+| `[HarmonyAotTargetParameterTypes]` | ✅ 完整支持 | ✅ CodeGen 冒烟 | 目标方法有好几个同名重载时，直接把完整参数类型列出来，精确告诉工具你要补丁哪一个。 |
 
 > [!TIP]
-> 构建期行为可通过三个环境变量（或 `HarmonyAot.Worker` 对应的 CLI 参数）控制：`HARMONYAOT_PATCH_CATEGORY`（`--category`）、`HARMONYAOT_REVERSE_SNAPSHOTS`（`--reverse-snapshot`）和 `HARMONYAOT_SWITCHABLE_PATCHES`（`--switchable-patch`）。完整用法见 [用户手册](docs/zh-CN/user-guide.md)。
+> 想在打包时按分类挑补丁、开 ReversePatch 快照，或者指定哪些补丁支持运行时开关？可以通过三个环境变量（或 `HarmonyAot.Worker` 同名 CLI 参数）控制：`HARMONYAOT_PATCH_CATEGORY`（`--category`）、`HARMONYAOT_REVERSE_SNAPSHOTS`（`--reverse-snapshot`）和 `HARMONYAOT_SWITCHABLE_PATCHES`（`--switchable-patch`）。详细用法见 [用户手册](docs/zh-CN/user-guide.md)。
 
 ---
 
@@ -228,13 +228,13 @@ flowchart LR
 
 | 检查项 | 验证范围 | 结果 |
 | :--- | :--- | :---: |
-| **Worker 构建**（`dotnet build Tools/HarmonyAot.Worker/HarmonyAot.Worker.csproj`） | 基于 `Mono.Cecil 0.11.6` 编译独立的 `.NET 8` 织入器 CLI。 | ✅ Pass |
-| **CodeGen 冒烟测试**（`Tests/HarmonyAot.CodeGen.Smoke`） | 构建期 Cecil 织入（**80** 个补丁生效 / **2** 个跳过）、幂等重复织入、元数据剥离、原子提交回滚、运行时开关及负向诊断拦截。 | ✅ Pass |
-| **Runtime 冒烟测试**（`Tests/HarmonyAot.Runtime.Smoke`） | 使用真实 `0Harmony.dll 2.3.6.0` 验证运行时安装、用例执行、卸载清理、重装与幂等性。 | ✅ Pass |
-| **行为一致性对比**（`Tests/HarmonyAot.Compatibility/Compare.ps1`） | 同一套补丁分别在真实 `0Harmony.dll` 与 HarmonyAot 静态织入下执行并逐项比对 —— **59 / 59** 用例完全一致（**0** 差异）。 | ✅ Pass |
+| **Worker 构建**（`dotnet build Tools/HarmonyAot.Worker/HarmonyAot.Worker.csproj`） | 把独立的 `.NET 8` 打包期织入工具（基于 `Mono.Cecil 0.11.6`）编译通过。 | ✅ Pass |
+| **CodeGen 冒烟测试**（`Tests/HarmonyAot.CodeGen.Smoke`） | 实测打包期织入（**80** 个补丁生效 / **2** 个跳过）、重复跑不出错、清理多余标记、出错自动回滚、运行时开关以及违规写法拦截。 | ✅ Pass |
+| **Runtime 冒烟测试**（`Tests/HarmonyAot.Runtime.Smoke`） | 用真实的 `0Harmony.dll 2.3.6.0` 跑一遍完整流程：安装补丁、执行验证、卸载清理、重新安装。 | ✅ Pass |
+| **行为一致性对比**（`Tests/HarmonyAot.Compatibility/Compare.ps1`） | 同一套补丁分别跑在真实 `0Harmony.dll` 和 HarmonyAot 静态织入下，逐个对比结果 —— **59 / 59** 用例一模一样（**0** 差异）。 | ✅ Pass |
 
 > [!NOTE]
-> **测试覆盖透明度说明：** 核心补丁角色、参数注入、Transpiler、ReversePatch 与 `AccessTools` 辅助方法均已通过 1:1 `0Harmony ↔ AOT` 行为对比验证（**59/59** 用例零差异）。生命周期钩子（`Prepare`/`Cleanup`）、分类过滤、运行时开关、开放泛型、元数据剥离与 HarmonyAot 扩展目前仅在 `CodeGen.Smoke` 中验证。`MethodType.Setter` / `StaticConstructor` / `Enumerator` / `Async`、`[HarmonyDelegate]`、`ArgumentType[]`、`__originalMethod` 与 `FastAccess` 的端到端自动化测试已标注为 `🚧 待补测`，欢迎贡献 PR！
+> **测试覆盖实话实说：** 日常最常用的补丁角色、参数注入、Transpiler、ReversePatch 和 `AccessTools` 辅助方法，都已经和真实 `0Harmony.dll` 做过 1:1 行为对比（**59/59** 零差异）。`Prepare`/`Cleanup`、分类过滤、运行时开关、开放泛型和 HarmonyAot 专属扩展目前在 `CodeGen.Smoke` 里有自动化验证。至于属性 `Setter`、静态构造函数、协程/`async`、`[HarmonyDelegate]`、`ArgumentType[]`、`__originalMethod` 和 `FastAccess`，端到端自动化测试还标着 `🚧 待补测`，欢迎来提 PR！
 
 ---
 
