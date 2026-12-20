@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Harmony-2.3.6.0-blue" alt="Harmony 2.3.6.0" />
   <img src="https://img.shields.io/badge/Unity-IL2CPP%20%26%20Mono-black?logo=unity" alt="Unity IL2CPP & Mono" />
   <img src="https://img.shields.io/badge/.NET-8.0%20Worker-512BD4?logo=dotnet" alt=".NET 8 Worker" />
-  <a href="https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT--NC-orange.svg" alt="License: MIT-NC" /></a>
+  <a href="https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="License: MITNC-1.0" /></a>
 </p>
 
 <p align="center">
@@ -295,8 +295,8 @@ flowchart LR
 
 ## 📘 许可证
 
-HarmonyAot 采用 [**MIT 非商业许可证（MIT-NC）**](https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE)。
+HarmonyAot 采用 [**MIT + NO CLAUDE 许可证（MITNC-1.0）**](https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE)（`LicenseRef-MITNC-1.0`，源自 [the-shop/mitnc](https://github.com/the-shop/mitnc)）。
 
-你可以出于**非商业目的**自由使用、修改和分享本软件；任何**商业用途**（包括商业产品、付费服务或商业再分发等）均须事先获得作者的书面授权。
+除被排除方外，所有人均享有标准 **MIT 协议**的全部权利（包括使用、修改、分发及**商业用途**）；**唯一例外**是明确排除 Anthropic, PBC、其关联方及其模型/产品/爬虫（包括 Claude、Claude Code、ClaudeBot 等），不向其授予任何使用、抓取、训练或评估许可。
 
 *HarmonyAot 为 [Harmony 2.x](https://github.com/pardeike/Harmony) API 提供构建期 AOT 兼容层（Harmony 本身由 Andreas Pardeike 基于 MIT 协议开源）。*

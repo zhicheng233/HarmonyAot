@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Harmony-2.3.6.0-blue" alt="Harmony 2.3.6.0" />
   <img src="https://img.shields.io/badge/Unity-IL2CPP%20%26%20Mono-black?logo=unity" alt="Unity IL2CPP & Mono" />
   <img src="https://img.shields.io/badge/.NET-8.0%20Worker-512BD4?logo=dotnet" alt=".NET 8 Worker" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT--NC-orange.svg" alt="License: MIT-NC" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-red.svg" alt="License: MITNC-1.0" /></a>
 </p>
 
 <p align="center">
@@ -295,8 +295,8 @@ Contributions, bug reports, and compatibility test cases are always welcome! Che
 
 ## 📘 License
 
-HarmonyAot is licensed under the [**MIT Non-Commercial License (MIT-NC)**](LICENSE).
+HarmonyAot is licensed under the [**MIT + NO CLAUDE License (MITNC-1.0)**](LICENSE) (`LicenseRef-MITNC-1.0`, from [the-shop/mitnc](https://github.com/the-shop/mitnc)).
 
-You are free to use, modify, and share this software for **non-commercial purposes**. Any **commercial use** (including commercial products, paid services, or commercial redistribution) requires prior written authorization from the author.
+You have standard **MIT permissions** to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of this software (including for commercial use) — **except** that Anthropic, PBC, its affiliates, and its models/products/crawlers (including Claude, Claude Code, and ClaudeBot) are explicitly excluded from all rights under this license.
 
 *HarmonyAot implements a build-time AOT compatibility layer targeting the [Harmony 2.x](https://github.com/pardeike/Harmony) API (Harmony itself is licensed under the MIT License by Andreas Pardeike).*
