@@ -151,21 +151,90 @@ Looking for full API references, parameter injection rules, CLI options, or inte
 
 ---
 
-## 🧩 Supported Features at a Glance
+## 🧩 Harmony 2.x Compatibility Matrix
 
-| Feature | Status | Notes |
-| :--- | :--- | :--- |
-| **Prefix / Postfix** (`[HarmonyPrefix]`, `[HarmonyPostfix]`) | Supported | Full parameter injection (`__instance`, `__result`, `__resultRef`, `__args`, `__state`, `__runOriginal`, `__originalMethod`, `___field`, `__0..N`, `[HarmonyArgument]`), `bool` skip, pass-through return replacement, and `ref` write-back. |
-| **Finalizer** (`[HarmonyFinalizer]`) | Supported | Inspect, replace, or suppress `__exception`; supports `__state` shared from Prefix. |
-| **Transpiler** (`[HarmonyTranspiler]`) | Supported | Runs at build time with `CodeInstruction`, `CodeMatcher`, `Code`, locals, labels, and exception blocks. |
-| **ReversePatch** (`[HarmonyReversePatch]`) | Supported | `Original` (unmodified body) and explicit `Snapshot` (transpilers up to snapshot point) via `HARMONYAOT_REVERSE_SNAPSHOTS`. Non-generic, non-byref/pointer return targets. |
-| **AOT Extensions** (`[HarmonyAotReplaceCall]`, `[HarmonyAotReplaceFieldStore]`) | Supported | Deterministic module-wide IL replacement of matching call sites or `stfld`/`stsfld` stores. |
-| **Runtime Toggle** (`PlayerPatchRegistry`) | Pre-registered | Lock-free per-call toggle for patch IDs listed in `HARMONYAOT_SWITCHABLE_PATCHES` (or `--switchable-patch`). Fixed patches cannot be disabled at runtime. |
-| **Compile-time Accessors** (`AccessTools.*FieldRefAccess`) | Rewritten | 2-generic-arg literal-name overloads are rewritten to static `ldflda`/`ldsflda` IL at build time (zero reflection). |
-| **Lifecycle & Discovery** | Supported | `[HarmonyPrepare]`, `[HarmonyCleanup]`, `[HarmonyTargetMethod(s)]`, `[HarmonyPatchAll]`, `[HarmonyPriority]`, `[HarmonyBefore]`, `[HarmonyAfter]`, `[HarmonyPatchCategory]`. |
+> **Legend:** `✅ Full` supported on both Editor/Desktop & IL2CPP AOT · `⚠️ Partial` supported with AOT/build-time constraints · `❌ Unsupported` unavailable on AOT by design
+
+### Patch Roles
+
+| Feature | AOT Support | CI Coverage | Notes & Constraints |
+| :--- | :---: | :---: | :--- |
+| `[HarmonyPrefix]` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Void / `bool` skip, `ref` write-back, priority ordering. Instance `.ctor` prefixes run after `base`/`this` init. |
+| `[HarmonyPostfix]` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Void & pass-through return replacement, mixed chains, priority ordering. |
+| `[HarmonyFinalizer]` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Inspect, replace, or suppress `__exception`; shares `__state` with Prefix. |
+| `[HarmonyTranspiler]` | ⚠️ Partial | ✅ 0Harmony ↔ AOT Parity | Executes at build time (**pure managed code only**; no `UnityEngine*`/`Assembly-CSharp`/P/Invoke). Switchable transpilers are limited to **1 per target**, non-generic & non-constructor, and cannot mix with switchable Prefix/Postfix/Finalizer. |
+| `[HarmonyReversePatch]` | ⚠️ Partial | ✅ 0Harmony ↔ AOT Parity | Supports `Original` & `Snapshot` (via `HARMONYAOT_REVERSE_SNAPSHOTS`) plus local transpilers. Non-generic targets only; no `ref` or pointer returns. |
+
+### Targeting & `MethodType`
+
+| Feature | AOT Support | CI Coverage | Notes & Constraints |
+| :--- | :---: | :---: | :--- |
+| `[HarmonyPatch]` (`Normal`, `Getter`, `Constructor`) | ✅ Full | ✅ 0Harmony ↔ AOT Parity (`Normal`)<br>✅ CodeGen Smoke (`Getter`, `Constructor`) | Instance `.ctor` requires a single direct `base`/`this` call with no branches or EH blocks crossing it. |
+| `[HarmonyPatch]` (`Setter`, `StaticConstructor`, `Enumerator`, `Async`) | ✅ Full | 🚧 Pending | Implemented in weaver (`MethodType` 2, 4, 5, 6); `EnumeratorMoveNext`/`AsyncMoveNext` helpers are parity-tested, end-to-end patch tests pending. |
+| `[HarmonyPatchAll]` | ✅ Full | ✅ CodeGen Smoke | Patches all methods on a target type; cannot combine with individual targets, `[HarmonyAotTargetParameterTypes]`, or `TargetMethod(s)`. |
+| `[HarmonyTargetMethod]` / `[HarmonyTargetMethods]` | ⚠️ Partial | ✅ CodeGen Smoke | Executes at build time (pure managed only); rejects closed (constructed) generic targets. |
+| `[HarmonyDelegate]` | ⚠️ Partial | 🚧 Pending | Binds parameters to accessible non-generic target methods; end-to-end tests pending. |
+| `ArgumentType[]` (`Ref` / `Out` / `Pointer`) | ✅ Full | 🚧 Pending | Supported for overload disambiguation; end-to-end tests pending. |
+| Open vs. Closed Generic Targets | ⚠️ Partial | ✅ CodeGen Smoke (open) | Open generic types & methods are supported; **closed (constructed) generic targets are unsupported**. |
+
+### Parameter Injection
+
+| Feature | AOT Support | CI Coverage | Notes & Constraints |
+| :--- | :---: | :---: | :--- |
+| `__instance` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | `object` (`null`) on static targets; assignable type or exact `ref` on instance targets. |
+| `__result` / `__resultRef` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Value, `ref`/`out`, boxed `ref object`, and `ref RefResult<T>` for by-ref return targets. |
+| `__state` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Declared `ref`/`out` in Prefix; shared with Postfix & Finalizer in the same patch class. |
+| `__args`, `__runOriginal`, `__exception` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | `object[]` by-val (`__args`), `bool` by-val (`__runOriginal`), Finalizer `Exception` by-val or exact `ref`. |
+| `__originalMethod` | ✅ Full | 🚧 Pending | `MethodBase`, `MethodInfo` (non-`.ctor`), or `object` by-val; end-to-end test pending. |
+| `___field` / `___<index>` | ✅ Full | ✅ 0Harmony ↔ AOT Parity (`___<index>`)<br>✅ CodeGen Smoke (`___field`) | Binds private/inherited fields by name or declared index (exact field type required). |
+| Positional `__0..__N` & `[HarmonyArgument]` | ✅ Full | ✅ 0Harmony ↔ AOT Parity (`__0..__N`)<br>✅ CodeGen Smoke (`[HarmonyArgument]`) | 0-based positional binding and class/method/parameter `[HarmonyArgument]` remapping. |
+
+### Ordering, Lifecycle & Filtering
+
+| Feature | AOT Support | CI Coverage | Notes & Constraints |
+| :--- | :---: | :---: | :--- |
+| `[HarmonyPriority]`, `[HarmonyBefore]`, `[HarmonyAfter]` | ✅ Full | ✅ 0Harmony ↔ AOT Parity (`Priority`)<br>✅ CodeGen Smoke (`Before`/`After`) | Topological sort (priority desc, registration asc, before/after; cycles warn and break deterministically). |
+| `[HarmonyPrepare]` / `[HarmonyCleanup]` | ⚠️ Partial | ✅ CodeGen Smoke | Executes at build time (pure managed only); supports `MethodBase`, `Harmony`, and `Exception` (`Cleanup` can suppress errors & roll back). |
+| `[HarmonyPatchCategory]` | ✅ Full | ✅ CodeGen Smoke | Filters active patches at build time via `HARMONYAOT_PATCH_CATEGORY` (`--category`). |
+| `[HarmonyDebug]` | ⚠️ Partial | 🚧 Pending | Present in facade for source compatibility; does not emit runtime Harmony debug logs on AOT. |
+
+### Runtime & Helper APIs
+
+| Feature | AOT Support | CI Coverage | Notes & Constraints |
+| :--- | :---: | :---: | :--- |
+| Runtime Toggle (`Patch`/`Unpatch` via `PlayerPatchRegistry`) | ⚠️ Partial | ✅ CodeGen Smoke | Lock-free per-call toggle for IDs pre-registered in `HARMONYAOT_SWITCHABLE_PATCHES` (`--switchable-patch`). Toggling fixed patches throws `NotSupportedException`. |
+| `AccessTools.*FieldRefAccess` | ⚠️ Partial | ✅ 0Harmony ↔ AOT Parity | Rewritten at build time to static `ldflda`/`ldsflda` (2-generic-arg overload + string literal, public non-generic declaring type, exact non-`readonly`/non-`const` declared field). Unrewritten calls throw `NotSupportedException`. |
+| `Traverse` / `AccessTools` / `FastAccess` | ⚠️ Partial | ✅ 0Harmony ↔ AOT Parity (`AccessTools`, `Traverse.Field`)<br>🚧 Pending (`FastAccess`) | Reflection-based AOT-safe helpers; `FastAccess` & `MethodDelegate` reject dynamic-codegen-only patterns (open generics, struct instance methods, byref/pointer returns, etc.). |
+| `CodeMatcher` / `Code` / `Transpilers` | ✅ Full | ✅ 0Harmony ↔ AOT Parity | Build-time IL editing (`CodeInstruction`, `CodeMatcher`, `Code`, `Transpilers.MethodReplacer`, etc.). |
+| Dynamic `Harmony.Patch()` / `CreateReversePatcher()` / `ReversePatch()` | ❌ Unsupported | ✅ CodeGen Smoke (rejected) | Rejected at build time by design — IL2CPP/AOT has no runtime JIT or `Reflection.Emit`. |
+
+### HarmonyAot Extensions
+
+| Feature | AOT Support | CI Coverage | Notes & Constraints |
+| :--- | :---: | :---: | :--- |
+| `[HarmonyAotReplaceCall]` | ✅ Full | ✅ CodeGen Smoke | Deterministic module-wide IL replacement of matching call sites. |
+| `[HarmonyAotReplaceFieldStore]` | ✅ Full | ✅ CodeGen Smoke | Deterministic module-wide IL replacement of matching `stfld`/`stsfld` field stores. |
+| `[HarmonyAotOptional]` | ✅ Full | ✅ CodeGen Smoke | Downgrades missing targets or dynamic-target errors into warnings (`skipped`). |
+| `[HarmonyAotTargetParameterTypes]` | ✅ Full | ✅ CodeGen Smoke | Explicit full-name parameter list to disambiguate overloaded target methods. |
 
 > [!TIP]
 > Build-time behavior can be customized with three environment variables (or matching CLI flags on `HarmonyAot.Worker`): `HARMONYAOT_PATCH_CATEGORY` (`--category`), `HARMONYAOT_REVERSE_SNAPSHOTS` (`--reverse-snapshot`), and `HARMONYAOT_SWITCHABLE_PATCHES` (`--switchable-patch`). See the [User Guide](docs/en/user-guide.md) for details.
+
+---
+
+## 🧪 Latest CI Test Results
+
+[![CI](https://github.com/zhicheng233/HarmonyAot/actions/workflows/ci.yml/badge.svg)](https://github.com/zhicheng233/HarmonyAot/actions/workflows/ci.yml) — View workflow runs on [GitHub Actions](https://github.com/zhicheng233/HarmonyAot/actions/workflows/ci.yml) (`windows-latest`, .NET 8.0 + .NET Framework 4.8).
+
+| Check | Scope | Result |
+| :--- | :--- | :---: |
+| **Worker Build** (`dotnet build Tools/HarmonyAot.Worker/HarmonyAot.Worker.csproj`) | Compiles the standalone `.NET 8` Cecil weaver CLI against `Mono.Cecil 0.11.6`. | ✅ Pass |
+| **CodeGen Smoke** (`Tests/HarmonyAot.CodeGen.Smoke`) | Build-time Cecil weaving (**80** patches applied / **2** skipped), idempotent re-weave, metadata stripping, atomic commit rollback, switchable toggles, and negative diagnostics. | ✅ Pass |
+| **Runtime Smoke** (`Tests/HarmonyAot.Runtime.Smoke`) | Real `0Harmony.dll 2.3.6.0` runtime install, parity execution, cleanup, reinstall, and idempotence. | ✅ Pass |
+| **Behavioral Parity** (`Tests/HarmonyAot.Compatibility/Compare.ps1`) | Runs the exact same patch suite under real `0Harmony.dll` vs. HarmonyAot static weaving — **59 / 59** cases identical (**0** diffs). | ✅ Pass |
+
+> [!NOTE]
+> **Coverage Transparency:** Core patch roles, parameter injections, transpilers, reverse patches, and `AccessTools` helpers are verified with 1:1 `0Harmony ↔ AOT` behavioral parity (**59/59** cases). Lifecycle hooks (`Prepare`/`Cleanup`), categories, switchable toggles, open generics, metadata stripping, and HarmonyAot extensions are currently verified in `CodeGen.Smoke` only. End-to-end automated tests for `MethodType.Setter` / `StaticConstructor` / `Enumerator` / `Async`, `[HarmonyDelegate]`, `ArgumentType[]`, `__originalMethod`, and `FastAccess` are marked `🚧 Pending` and welcome contributions.
 
 ---
 
