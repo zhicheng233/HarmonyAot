@@ -55,7 +55,8 @@ export default withMermaid(
       ],
 
       footer: {
-        message: 'Released under the MIT License.',
+        message:
+          'Released under the <a href="https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE" target="_blank" rel="noopener">MIT-NC (Non-Commercial) License</a>.',
         copyright: 'HarmonyAot — Harmony 2.x for Unity IL2CPP & Mono'
       }
     },
@@ -137,7 +138,8 @@ export default withMermaid(
           returnToTopLabel: '回到顶部',
           langMenuLabel: '切换语言',
           footer: {
-            message: '基于 MIT 协议开源。',
+            message:
+              '基于 <a href="https://github.com/zhicheng233/HarmonyAot/blob/main/LICENSE" target="_blank" rel="noopener">MIT-NC 非商业许可证</a>开源。',
             copyright: 'HarmonyAot — 面向 Unity IL2CPP 与 Mono 的 Harmony 2.x 方案'
           },
           editLink: {
