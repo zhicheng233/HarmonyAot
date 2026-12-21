@@ -11,6 +11,7 @@ export default withMermaid(
     lastUpdated: true,
 
     head: [
+      ['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }],
       ['meta', { name: 'theme-color', content: '#5c7cfa' }],
       ['meta', { property: 'og:type', content: 'website' }],
       ['meta', { property: 'og:title', content: 'HarmonyAot' }],
@@ -25,6 +26,7 @@ export default withMermaid(
     ],
 
     themeConfig: {
+      logo: '/logo.svg',
       search: {
         provider: 'local',
         options: {

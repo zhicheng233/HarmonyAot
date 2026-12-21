@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="borderGrad" x1="2" y1="2" x2="62" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#818cf8" stop-opacity="0.7" />
+    </linearGradient>
+    <linearGradient id="haGrad" x1="10" y1="20" x2="54" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+  </defs>
+  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="14" fill="#0f172a" stroke="url(#borderGrad)" stroke-width="1.5" />
+  <rect x="23.5" y="18" width="5.5" height="9.2" fill="url(#haGrad)" />
+  <rect x="23.5" y="36.8" width="5.5" height="9.2" fill="url(#haGrad)" />
+  <path fill-rule="evenodd" fill="url(#haGrad)" d="M10 18H15.5V29.5H35.92L39 18H46.5L54 46H48.2L46.54 39.8H38.96L37.3 46H31.5L34.58 34.5H15.5V46H10V18ZM42.75 25.65L45.25 35H40.25L42.75 25.65Z" />
+</svg>
